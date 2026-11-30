@@ -12,12 +12,21 @@ const VerifyEmail = () => {
   const [otpDigits, setOtpDigits] = useState(['', '', '', '', '', '']);
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
-  const [errorMsg, setErrorMsg] = useState('');
+  const [errorMsg, setErrorMsg] = useState(() =>
+    location.state?.emailDeliveryFailed
+      ? 'We could not send the verification email right now. Please check email settings or try resending.'
+      : ''
+  );
   const [successMsg, setSuccessMsg] = useState('');
   const [isVerified, setIsVerified] = useState(false);
 
-  // Cooldown countdown in seconds (initial 60s if newly arrived from signup)
-  const [cooldown, setCooldown] = useState(60);
+  // Cooldown countdown in seconds (respects retryAfter or only starts at 60s when an OTP was actually sent)
+  const [cooldown, setCooldown] = useState(() => {
+    if (typeof location.state?.retryAfter === 'number') {
+      return location.state.retryAfter;
+    }
+    return location.state?.otpSent ? 60 : 0;
+  });
 
   // Expiration countdown in seconds (10 minutes = 600s)
   const [expiresIn, setExpiresIn] = useState(600);
@@ -46,7 +55,7 @@ const VerifyEmail = () => {
     if (!/^\d*$/.test(value)) return;
 
     const newDigits = [...otpDigits];
-    
+
     // Handle paste event of multi-character string
     if (value.length > 1) {
       const pasted = value.slice(0, 6).split('');
@@ -157,7 +166,7 @@ const VerifyEmail = () => {
   return (
     <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 dark:bg-darkBg bg-lightBg transition-colors duration-300">
       <div className="w-full max-w-md p-8 rounded-2xl shadow-xl border dark:border-darkBorder dark:bg-darkCard bg-white border-lightBorder transition-all duration-300">
-        
+
         <div className="mb-6">
           <Link
             to="/signup"
@@ -176,10 +185,22 @@ const VerifyEmail = () => {
             Verify Your Email
           </h2>
           <p className="mt-2 text-sm dark:text-slate-400 text-slate-500">
-            We sent a 6-digit code to{' '}
-            <span className="font-semibold text-slate-800 dark:text-slate-200">
-              {email || 'your email'}
-            </span>
+            {location.state?.emailDeliveryFailed ? (
+              <>
+                Enter the 6-digit code for{' '}
+                <span className="font-semibold text-slate-800 dark:text-slate-200">
+                  {email || 'your email'}
+                </span>{' '}
+                or click Resend Code below.
+              </>
+            ) : (
+              <>
+                We sent a 6-digit code to{' '}
+                <span className="font-semibold text-slate-800 dark:text-slate-200">
+                  {email || 'your email'}
+                </span>
+              </>
+            )}
           </p>
         </div>
 

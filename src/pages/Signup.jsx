@@ -32,6 +32,7 @@ const Signup = () => {
           state: {
             email: formData.email,
             username: formData.username,
+            otpSent: true,
           },
         });
       } else {

@@ -65,13 +65,17 @@ export const AuthProvider = ({ children }) => {
       setUser(userData);
       return { success: true };
     } catch (err) {
-      const code = err.response?.data?.code;
-      const msg = err.response?.data?.message || 'Login failed. Please try again.';
+      const data = err.response?.data || {};
+      const code = data.code;
+      const msg = data.message || 'Login failed. Please try again.';
       setError(msg);
       return {
         success: false,
         code,
-        email: err.response?.data?.email || email,
+        email: data.email || email,
+        otpSent: data.otpSent,
+        retryAfter: data.retryAfter,
+        emailDeliveryFailed: data.emailDeliveryFailed,
         message: msg,
       };
     }
