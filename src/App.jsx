@@ -5,6 +5,7 @@ import { ToastProvider } from './context/ToastContext';
 import { SocketProvider } from './context/SocketContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import Navbar from './components/Navbar';
+import Analytics from './pages/Analytics';
 
 // Lazy load all pages for code-splitting and load isolation
 const Login = lazy(() => import('./pages/Login'));
@@ -79,6 +80,7 @@ function App() {
                         </ProtectedRoute>
                       }
                     />
+                    <Route path="/analytics" element={<ProtectedRoute><Analytics /></ProtectedRoute>} />
                   </Routes>
                 </Suspense>
               </main>
