@@ -36,7 +36,7 @@ const Navbar = () => {
           {/* Logo */}
           <div className="flex items-center">
             <Link to="/" className="flex items-center gap-2 font-bold text-xl tracking-tight">
-              <span className="bg-gradient-to-r from-indigo-500 to-cyan-400 bg-clip-text text-transparent hover:opacity-85 transition-opacity">
+              <span className="bg-linear-to-r from-indigo-500 to-cyan-400 bg-clip-text text-transparent hover:opacity-85 transition-opacity">
                 HireView
               </span>
               <span className="text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 font-normal">

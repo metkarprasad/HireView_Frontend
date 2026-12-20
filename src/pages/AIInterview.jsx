@@ -55,7 +55,7 @@ const DIFFICULTIES = [
   { id: 'Advanced', label: 'Advanced', level: 'Lvl 3', desc: 'Internal architectures, performance tuning & edge cases' }
 ];
 
-const Dashboard = () => {
+const AIInterview = () => {
   const { apiUrl, user } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
@@ -587,4 +587,4 @@ const Dashboard = () => {
   );
 };
 
-export default Dashboard;
+export default AIInterview;

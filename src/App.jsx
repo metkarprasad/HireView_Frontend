@@ -6,6 +6,10 @@ import { SocketProvider } from './context/SocketContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import Navbar from './components/Navbar';
 import Analytics from './pages/Analytics';
+import Main from './pages/Jobs/Main';
+import AIInterview from './pages/AIInterview';
+import OneononeInterview from './pages/OneononeInterview';
+import ResumeBasedInterview from './pages/Jobs/ResumeBasedInteview';
 
 // Lazy load all pages for code-splitting and load isolation
 const Login = lazy(() => import('./pages/Login'));
@@ -13,7 +17,7 @@ const Signup = lazy(() => import('./pages/Signup'));
 const VerifyEmail = lazy(() => import('./pages/VerifyEmail'));
 const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
 const ResetPassword = lazy(() => import('./pages/ResetPassword'));
-const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Dashboard = lazy(() => import('./pages/AIInterview'));
 const Interview = lazy(() => import('./pages/Interview'));
 const HistoryDetail = lazy(() => import('./pages/HistoryDetail'));
 const Profile = lazy(() => import('./pages/Profile'));
@@ -52,10 +56,19 @@ function App() {
                       path="/"
                       element={
                         <ProtectedRoute>
-                          <Dashboard />
+                          {/* <Dashboard /> */}
+                          <Main/>
                         </ProtectedRoute>
                       }
                     />
+                    <Route path="/ai-interview"
+                    element={
+                      <ProtectedRoute>
+<AIInterview/>
+                      </ProtectedRoute>
+                    }/>
+
+                    <Route path="/resume-based-interview" element={<ProtectedRoute> <ResumeBasedInterview/></ProtectedRoute>}/>
                     <Route
                       path="/interview/:id"
                       element={
@@ -64,6 +77,7 @@ function App() {
                         </ProtectedRoute>
                       }
                     />
+                    <Route path="/live-interview" element={<ProtectedRoute><OneononeInterview/></ProtectedRoute>}/>
                     <Route
                       path="/history/:id"
                       element={
