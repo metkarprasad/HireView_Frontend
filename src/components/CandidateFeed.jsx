@@ -22,7 +22,23 @@ const CandidateFeed = forwardRef(({ interviewId, onTranscript, isListening, setI
         setCameraOn(prev => !prev);
       }
     },
-    isCameraOn: () => cameraOn
+    isCameraOn: () => cameraOn,
+    stopMedia: () => {
+      sttService.stop();
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((track) => {
+          try {
+            track.stop();
+          } catch {
+            // ignore stop errors
+          }
+        });
+        streamRef.current = null;
+      }
+      if (videoRef.current) {
+        videoRef.current.srcObject = null;
+      }
+    },
   }));
 
   // Attach provided stream or initialize fallback webcam stream
@@ -125,8 +141,8 @@ const CandidateFeed = forwardRef(({ interviewId, onTranscript, isListening, setI
     <div className="candidate-feed-wrapper relative w-full h-full flex flex-col items-center justify-center bg-slate-900 rounded-2xl overflow-hidden border dark:border-slate-700 border-slate-300 shadow-inner">
       {loading && (
         <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-900/90 z-10">
-          <div className="w-12 h-12 border-4 border-indigo-500/30 border-t-indigo-500 rounded-full animate-spin mb-4"></div>
-          <p className="text-sm font-medium text-indigo-400 animate-pulse">Initializing Camera...</p>
+          <div className="w-10 h-10 border-4 border-[#F97316]/30 border-t-[#F97316] rounded-full animate-spin mb-3"></div>
+          <p className="text-sm font-medium text-[#F97316]">Initializing Camera...</p>
         </div>
       )}
       
@@ -167,7 +183,7 @@ const CandidateFeed = forwardRef(({ interviewId, onTranscript, isListening, setI
           </div>
         )}
         {isListening && (
-          <div className="bg-indigo-500/90 backdrop-blur-md px-3 py-1.5 rounded-lg shadow-lg flex items-center gap-2">
+          <div className="bg-[#DC2626]/90 backdrop-blur-md px-3 py-1.5 rounded-lg shadow-lg flex items-center gap-2">
             <div className="w-2 h-2 rounded-full bg-white animate-ping"></div>
             <span className="text-xs font-bold text-white uppercase tracking-wider">Listening</span>
           </div>

@@ -1,588 +1,388 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
-import axios from 'axios';
-import { useAuth } from '../context/AuthContext';
-import { useToast } from '../context/ToastContext';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import {
-  Brain,
-  Award,
-  BookOpen,
+  Video,
+  CalendarPlus,
+  LogIn,
+  Radio,
   Calendar,
-  ChevronRight,
-  TrendingUp,
-  Cpu,
-  HelpCircle,
-  FileText,
   AlertTriangle,
-  Play,
-  History,
-  Timer,
-  UserCircle,
-  Volume2,
-  Shuffle
+  RefreshCw,
+  CalendarX2,
+  ArrowRight,
+  Clock,
+  FolderKanban,
 } from 'lucide-react';
-import { ttsService } from '../services/ttsService';
-import {
-  ResponsiveContainer,
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  Tooltip,
-  CartesianGrid,
-  BarChart,
-  Bar,
-  Cell,
-  PieChart,
-  Pie
-} from 'recharts';
+import { getLiveInterviewsAPI } from '../Redux/API\'s/Live-interview';
+import JoinMeetingModal from '../components/oneOnOne/JoinMeetingModal';
 
-const TECHNOLOGIES = [
-  { id: 'React', name: 'React.js', color: 'from-cyan-500 to-blue-500', desc: 'Hooks, Virtual DOM, RSCs, Lifecycle' },
-  { id: 'Node.js', name: 'Node.js', color: 'from-green-500 to-emerald-600', desc: 'Event Loop, EventEmitters, Streams, Libuv' },
-  { id: 'JavaScript', name: 'JavaScript', color: 'from-yellow-400 to-amber-500', desc: 'Closures, Prototypes, Event Loop, ES6+' },
-  { id: 'HTML', name: 'HTML', color: 'from-orange-500 to-amber-500', desc: 'Semantic HTML5, DOM, Forms, Accessibility, SEO' },
-  { id: 'CSS', name: 'CSS', color: 'from-blue-500 to-indigo-500', desc: 'Flexbox, Grid, Responsive Design, Animations, CSS3' },
-  { id: 'Python', name: 'Python', color: 'from-blue-600 to-indigo-500', desc: 'Decorators, OOP, Data Structures, Flask' },
-  { id: 'Java', name: 'Java', color: 'from-red-500 to-orange-500', desc: 'Multithreading, JVM, OOP, Spring Boot' },
-  { id: 'SQL', name: 'SQL Database', color: 'from-purple-500 to-pink-500', desc: 'Joins, Indexes, Query Optimizations, ACID' },
-  { id: 'DevOps', name: 'DevOps', color: 'from-teal-500 to-cyan-500', desc: 'CI/CD, Docker, Kubernetes, AWS Cloud' }
-];
+const normalizeActiveStatus = (rawStatus) => {
+  const s = String(rawStatus || '').toLowerCase();
+  if (s === 'started' || s === 'ongoing' || s === 'live') return 'live';
+  if (s === 'scheduled' || s === 'upcoming') return 'upcoming';
+  return s;
+};
 
-const DIFFICULTIES = [
-  { id: 'Beginner', label: 'Beginner', level: 'Lvl 1', desc: 'Core syntax, fundamental mechanics & basic operations' },
-  { id: 'Intermediate', label: 'Intermediate', level: 'Lvl 2', desc: 'Standard usage patterns, frameworks & system features' },
-  { id: 'Advanced', label: 'Advanced', level: 'Lvl 3', desc: 'Internal architectures, performance tuning & edge cases' }
-];
+const formatDateLabel = (iso) => {
+  if (!iso) return '--';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '--';
+  return d.toLocaleDateString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+};
+
+const formatTimeLabel = (iso) => {
+  if (!iso) return '--';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '--';
+  return d.toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
+};
 
 const OneononeInterview = () => {
-  const { apiUrl, user } = useAuth();
-  const toast = useToast();
   const navigate = useNavigate();
 
-  // Selected config for starting new interview
-  const [interviewType, setInterviewType] = useState('Technical');
-  const [selectedTech, setSelectedTech] = useState('React');
-  const [selectedDiff, setSelectedDiff] = useState('Intermediate');
-  const [experience, setExperience] = useState(2);
-  const [startLoading, setStartLoading] = useState(false);
-  const [duration, setDuration] = useState(1.0);
-  const [isScheduled, setIsScheduled] = useState(false);
-  const [scheduledAt, setScheduledAt] = useState('');
+  const [interviews, setInterviews] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [joinOpen, setJoinOpen] = useState(false);
 
-  // Interviewer Config State
-  const [voices, setVoices] = useState([]);
-  const [interviewerConfig, setInterviewerConfig] = useState({
-    avatar: 'professional_male',
-    voiceURI: '',
-    region: 'Default',
-    style: 'Professional',
-    speed: 1.0
-  });
-
-  // Load Voices
-  useEffect(() => {
-    const loadVoices = () => {
-      if (window.speechSynthesis) {
-        const availableVoices = window.speechSynthesis.getVoices();
-        setVoices(availableVoices);
-        if (availableVoices.length > 0 && !interviewerConfig.voiceURI) {
-          // Default to first english voice or just first voice
-          const defaultVoice = availableVoices.find(v => v.lang.includes('en')) || availableVoices[0];
-          setInterviewerConfig(prev => ({ ...prev, voiceURI: defaultVoice.voiceURI, region: defaultVoice.lang }));
-        }
+  const loadInterviews = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await getLiveInterviewsAPI({ sort: 'asc' });
+      const rawList = Array.isArray(res.data?.interviews)
+        ? res.data.interviews
+        : Array.isArray(res.data)
+        ? res.data
+        : [];
+      setInterviews(
+        rawList.map((item) => ({
+          ...item,
+          status: normalizeActiveStatus(item.status),
+        }))
+      );
+    } catch (err) {
+      if (err.response?.status === 404) {
+        setInterviews([]);
+      } else {
+        setError(
+          err.response?.data?.message ||
+            'Unable to load interviews. Please check your connection and try again.'
+        );
       }
-    };
-    loadVoices();
-    if (window.speechSynthesis) {
-      window.speechSynthesis.onvoiceschanged = loadVoices;
+    } finally {
+      setLoading(false);
     }
   }, []);
 
-  // Dashboard Stats & History
-  const [analytics, setAnalytics] = useState(null);
-  const [history, setHistory] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  useEffect(() => {
+    loadInterviews();
+  }, [loadInterviews]);
 
+  const liveInterviews = useMemo(
+    () => interviews.filter((i) => i.status === 'live'),
+    [interviews]
+  );
 
+  const upcomingInterviews = useMemo(
+    () => interviews.filter((i) => i.status === 'upcoming'),
+    [interviews]
+  );
 
-  
-
-  const handleStartInterview = async () => {
-    if (isScheduled && !scheduledAt) {
-      toast.error('Please specify a date and time for the scheduled interview.');
-      return;
-    }
-
-    if (isScheduled && new Date(scheduledAt) <= new Date()) {
-      toast.error('Please select a date and time in the future.');
-      return;
-    }
-
-    setStartLoading(true);
-    try {
-      const res = await axios.post(`${apiUrl}/interviews/start`, {
-        interviewType: interviewType,
-        technology: interviewType === 'Technical' ? selectedTech : undefined,
-        difficulty: selectedDiff,
-        experience: experience,
-        duration: duration,
-        isScheduled: isScheduled,
-        scheduledAt: isScheduled ? scheduledAt : undefined,
-        interviewerConfig: interviewerConfig
-      });
-
-      if (isScheduled) {
-        toast.success('Interview scheduled successfully! Confirmation email has been sent.');
-        setIsScheduled(false);
-        setScheduledAt('');
-        setDuration(1.0);
-        // Refresh history to show scheduled interview
-        fetchDashboardData();
-      } else {
-        const { interviewId } = res.data;
-        navigate(`/live-interview/${interviewId}`);
+  const handleJoinInterview = (interview) => {
+    if (interview?.meetingLink) {
+      try {
+        const parsed = new URL(interview.meetingLink);
+        navigate(`${parsed.pathname}${parsed.search}`);
+        return;
+      } catch {
+        // fallback below
       }
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to start/schedule interview session');
-    } finally {
-      setStartLoading(false);
+    }
+    const code = interview?.meetingId || interview?._id || '';
+    if (code) {
+      navigate(`/meeting/${code}`);
+      return;
+    }
+    setJoinOpen(true);
+  };
+
+  const handleJoinSubmit = (meetingCodeOrUrl) => {
+    setJoinOpen(false);
+    try {
+      const parsed = new URL(meetingCodeOrUrl);
+      navigate(`${parsed.pathname}${parsed.search}`);
+    } catch {
+      navigate(`/meeting/${encodeURIComponent(meetingCodeOrUrl)}`);
     }
   };
 
-  
-
-  if (loading) {
-    return (
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 animate-pulse dark:bg-darkBg transition-colors duration-300">
-        <div className="h-10 bg-slate-300 dark:bg-slate-800 rounded-lg w-1/3"></div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="h-32 bg-slate-300 dark:bg-slate-800 rounded-2xl"></div>
-          <div className="h-32 bg-slate-300 dark:bg-slate-800 rounded-2xl"></div>
-          <div className="h-32 bg-slate-300 dark:bg-slate-800 rounded-2xl"></div>
-        </div>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          <div className="h-64 bg-slate-300 dark:bg-slate-800 rounded-2xl"></div>
-          <div className="h-64 bg-slate-300 dark:bg-slate-800 rounded-2xl"></div>
-        </div>
-      </div>
-    );
-  }
-
-  // Formatting difficulty distribution for Pie Chart
-  
-
-  const currentUserId = user?.id || user?._id;
-
-  const upcomingSessions = history.filter((i) => {
-    const isStatusMatch = i.status === 'scheduled' || i.status === 'started';
-    if (!isStatusMatch) return false;
-    if (!currentUserId || !i.userId) return isStatusMatch;
-    const itemUserId = typeof i.userId === 'object' ? (i.userId._id || i.userId.id) : i.userId;
-    return String(itemUserId) === String(currentUserId);
-  });
-
- 
-
-  const PIE_COLORS = ['#6366f1', '#10b981', '#f59e0b'];
-
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10 transition-colors duration-300 dark:bg-darkBg bg-lightBg min-h-[calc(100vh-4rem)]">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b dark:border-darkBorder border-slate-200 pb-6">
-        <div>
-          <h1 className="text-3xl font-extrabold tracking-tight dark:text-white text-slate-900">
-            Interview Prep Center
-          </h1>
-          <p className="mt-1.5 text-sm dark:text-slate-400 text-slate-500">
-            Track performance metrics, review historical attempts, and practice technical questions.
-          </p>
-        </div>
-      </div>
-
-      {error && (
-        <div className="p-4 rounded-xl flex items-start gap-3 bg-yellow-500/10 border border-yellow-500/20 text-yellow-500 text-sm">
-          <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
-          <span>{error}</span>
-        </div>
-      )}
-
-      {/* Hero Analytics Cards */}
-
-
-      {/* Start Interview Wizard Section */}
-      <div className="p-6 md:p-8 rounded-2xl border dark:border-darkBorder dark:bg-darkCard bg-white border-lightBorder glow-indigo">
-        <h2 className="text-xl font-bold dark:text-white text-slate-900 mb-6 flex items-center gap-2">
-          <Brain className="w-5 h-5 text-indigo-500 animate-pulse" />
-          Configure New AI Interview
-        </h2>
-
-        {/* Interview Type Selector */}
-        <div className="mb-8">
-          <span className="block text-sm font-semibold dark:text-slate-300 text-slate-700 mb-3">
-            1. Select Interview Type
-          </span>
-          <div className="flex gap-4">
-            <button
-              onClick={() => setInterviewType('Technical')}
-              className={`flex-1 p-4 rounded-xl border font-bold transition-all ${interviewType === 'Technical'
-                  ? 'border-indigo-500 bg-indigo-500/10 text-indigo-500 shadow-md'
-                  : 'dark:border-darkBorder dark:bg-darkBg bg-white text-slate-600 hover:bg-slate-50'
-                }`}
-            >
-              Technical Interview
-            </button>
-            <button
-              onClick={() => setInterviewType('HR')}
-              className={`flex-1 p-4 rounded-xl border font-bold transition-all ${interviewType === 'HR'
-                  ? 'border-emerald-500 bg-emerald-500/10 text-emerald-500 shadow-md'
-                  : 'dark:border-darkBorder dark:bg-darkBg bg-white text-slate-600 hover:bg-slate-50'
-                }`}
-            >
-              HR Interview
-            </button>
-          </div>
-        </div>
-
-        {/* Tech Grid (Only for Technical) */}
-        <div className="space-y-6">
-          {interviewType === 'Technical' && (
-            <div>
-              <span className="block text-sm font-semibold dark:text-slate-300 text-slate-700 mb-3">
-                2. Choose Technology Profile
-              </span>
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-9 gap-3">
-                {TECHNOLOGIES.map((tech) => (
-                  <button
-                    key={tech.id}
-                    onClick={() => setSelectedTech(tech.id)}
-                    className={`p-3 rounded-xl border flex flex-col items-center text-center transition-all ${selectedTech === tech.id
-                        ? 'border-indigo-500 bg-indigo-500/10 text-indigo-400 scale-[1.02]'
-                        : 'dark:border-darkBorder dark:bg-darkBg dark:text-slate-400 dark:hover:bg-slate-800 bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                      }`}
-                  >
-                    <span className="text-sm font-bold">{tech.name}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Difficulty Cards */}
+    <div className="min-h-[calc(100vh-4rem)] dark:bg-darkBg bg-lightBg transition-colors duration-300">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        {/* Header & Primary Actions */}
+        <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-6">
           <div>
-            <span className="block text-sm font-semibold dark:text-slate-300 text-slate-700 mb-3">
-              {interviewType === 'Technical' ? '3' : '2'}. Select Experience Tier
-            </span>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {DIFFICULTIES.map((diff) => (
-                <button
-                  key={diff.id}
-                  onClick={() => setSelectedDiff(diff.id)}
-                  className={`p-4 rounded-xl border text-left transition-all flex flex-col justify-between ${selectedDiff === diff.id
-                      ? 'border-indigo-500 bg-indigo-500/10 glow-indigo'
-                      : 'dark:border-darkBorder dark:bg-darkBg bg-white border-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
-                    }`}
-                >
-                  <div className="flex justify-between items-center w-full">
-                    <span className="text-sm font-bold dark:text-white text-slate-800">{diff.label}</span>
-                    <span className={`text-[10px] px-2 py-0.5 rounded font-mono ${selectedDiff === diff.id ? 'bg-indigo-500/20 text-indigo-400' : 'dark:bg-slate-800 bg-slate-100 dark:text-slate-400 text-slate-600'
-                      }`}>{diff.level}</span>
-                  </div>
-                  <p className="mt-2 text-xs dark:text-slate-400 text-slate-500 leading-relaxed">
-                    {diff.desc}
-                  </p>
-                </button>
-              ))}
-            </div>
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
+              One-on-One Interview
+            </h1>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+              Join an active session, schedule a new interview, or review upcoming meetings.
+            </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-6 border-t dark:border-darkBorder border-slate-100">
-            {/* Experience Input */}
-            <div className="md:col-span-2">
-              <span className="block text-sm font-semibold dark:text-slate-300 text-slate-700 mb-3">
-                {interviewType === 'Technical' ? '4' : '3'}. Candidate Experience (Years)
-              </span>
-              <div className="flex items-center gap-4 bg-slate-50 dark:bg-darkBg border dark:border-darkBorder border-slate-200 p-4 rounded-xl">
-                <div className="flex-grow space-y-1">
-                  <input
-                    type="range"
-                    min="0"
-                    max="20"
-                    step="1"
-                    value={experience}
-                    onChange={(e) => setExperience(parseInt(e.target.value))}
-                    className="w-full accent-indigo-500 cursor-pointer h-2 bg-slate-200 dark:bg-darkBorder rounded-lg appearance-none"
-                  />
-                  <div className="flex justify-between text-[10px] dark:text-slate-500 text-slate-400 font-semibold font-mono">
-                    <span>0 (Fresher)</span>
-                    <span>10 yrs</span>
-                    <span>20+ yrs</span>
-                  </div>
-                </div>
-                <div className="text-center bg-indigo-500/10 border border-indigo-500/25 px-4 py-2 rounded-lg shrink-0">
-                  <span className="block text-lg font-bold text-indigo-400 font-mono">{experience}</span>
-                  <span className="block text-[10px] text-indigo-300 font-semibold uppercase tracking-wider">Years</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Duration Input */}
-            <div>
-              <span className="block text-sm font-semibold dark:text-slate-300 text-slate-700 mb-3">
-                {interviewType === 'Technical' ? '5' : '4'}. Interview Duration
-              </span>
-              <div className="flex items-center gap-4 bg-slate-50 dark:bg-darkBg border dark:border-darkBorder border-slate-200 p-4 rounded-xl">
-                <div className="flex-grow space-y-1">
-                  <input
-                    type="range"
-                    min="0.5"
-                    max="4.0"
-                    step="0.5"
-                    value={duration}
-                    onChange={(e) => setDuration(parseFloat(e.target.value))}
-                    className="w-full accent-indigo-500 cursor-pointer h-2 bg-slate-200 dark:bg-darkBorder rounded-lg appearance-none"
-                  />
-                  <div className="flex justify-between text-[10px] dark:text-slate-500 text-slate-400 font-semibold font-mono">
-                    <span>0.5 hr</span>
-                    <span>2.0 hr</span>
-                    <span>4.0 hr</span>
-                  </div>
-                </div>
-                <div className="text-center bg-indigo-500/10 border border-indigo-500/25 px-4 py-2 rounded-lg shrink-0">
-                  <span className="block text-lg font-bold text-indigo-400 font-mono">{duration}</span>
-                  <span className="block text-[10px] text-indigo-300 font-semibold uppercase tracking-wider">Hours</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Schedule Input */}
-            <div>
-              <span className="block text-sm font-semibold dark:text-slate-300 text-slate-700 mb-3">
-                {interviewType === 'Technical' ? '6' : '5'}. Schedule Options
-              </span>
-              <div className="bg-slate-50 dark:bg-darkBg border dark:border-darkBorder border-slate-200 p-4 rounded-xl space-y-3">
-                <div className="flex items-center gap-3">
-                  <input
-                    type="checkbox"
-                    id="schedule-toggle"
-                    checked={isScheduled}
-                    onChange={(e) => setIsScheduled(e.target.checked)}
-                    className="w-4 h-4 text-indigo-600 bg-slate-100 border-slate-300 rounded focus:ring-indigo-500 dark:focus:ring-indigo-600 dark:ring-offset-slate-800 dark:bg-slate-700 dark:border-slate-600 cursor-pointer"
-                  />
-                  <label htmlFor="schedule-toggle" className="text-sm font-semibold dark:text-slate-300 text-slate-700 cursor-pointer select-none">
-                    Schedule for a future date/time?
-                  </label>
-                </div>
-
-                {isScheduled && (
-                  <div className="relative">
-                    <input
-                      type="datetime-local"
-                      value={scheduledAt}
-                      min={new Date(Date.now() + 60000).toISOString().slice(0, 16)}
-                      onChange={(e) => setScheduledAt(e.target.value)}
-                      className="block w-full px-3 py-2 rounded-lg border text-sm outline-none dark:bg-slate-800 dark:border-darkBorder dark:text-white bg-white border-slate-200 text-slate-900 focus:border-indigo-600 dark:focus:border-indigo-500"
-                    />
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <div className="pt-6 border-t dark:border-darkBorder border-slate-100">
-            <span className="block text-sm font-semibold dark:text-slate-300 text-slate-700 mb-3 flex items-center gap-2">
-              <UserCircle className="w-5 h-5 text-indigo-500" />
-              {interviewType === 'Technical' ? '7' : '6'}. Custom AI Interviewer
-            </span>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 bg-slate-50 dark:bg-darkBg border dark:border-darkBorder border-slate-200 p-4 rounded-xl">
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1">Avatar</label>
-                <select
-                  value={interviewerConfig.avatar}
-                  onChange={(e) => setInterviewerConfig({ ...interviewerConfig, avatar: e.target.value })}
-                  className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2 text-sm text-slate-700 dark:text-slate-300 outline-none focus:border-indigo-500"
-                >
-                  <option value="professional_male">Professional Male</option>
-                  <option value="professional_female">Professional Female</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1">Voice / Accent</label>
-                <select
-                  value={interviewerConfig.voiceURI}
-                  onChange={(e) => {
-                    const selectedVoice = voices.find(v => v.voiceURI === e.target.value);
-                    setInterviewerConfig({ ...interviewerConfig, voiceURI: e.target.value, region: selectedVoice?.lang || 'Default' });
-                  }}
-                  className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2 text-sm text-slate-700 dark:text-slate-300 outline-none focus:border-indigo-500"
-                >
-                  {voices.map((v, i) => (
-                    <option key={i} value={v.voiceURI}>{v.name} ({v.lang})</option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1">Speaking Style</label>
-                <select
-                  value={interviewerConfig.style}
-                  onChange={(e) => setInterviewerConfig({ ...interviewerConfig, style: e.target.value })}
-                  className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2 text-sm text-slate-700 dark:text-slate-300 outline-none focus:border-indigo-500"
-                >
-                  <option value="Professional">Professional</option>
-                  <option value="Friendly">Friendly</option>
-                  <option value="Conversational">Conversational</option>
-                  <option value="Strict/Technical">Strict / Technical</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1">Speaking Speed</label>
-                <select
-                  value={interviewerConfig.speed}
-                  onChange={(e) => setInterviewerConfig({ ...interviewerConfig, speed: parseFloat(e.target.value) })}
-                  className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2 text-sm text-slate-700 dark:text-slate-300 outline-none focus:border-indigo-500"
-                >
-                  <option value={0.8}>Slow (0.8x)</option>
-                  <option value={1.0}>Normal (1.0x)</option>
-                  <option value={1.2}>Fast (1.2x)</option>
-                </select>
-              </div>
-
-              <div className="md:col-span-2 lg:col-span-4 flex gap-3 mt-2">
-                <button
-                  onClick={() => {
-                    ttsService.speak(`Hello, I will be your ${interviewerConfig.style.toLowerCase()} interviewer today.`, {
-                      voiceURI: interviewerConfig.voiceURI,
-                      speed: interviewerConfig.speed
-                    });
-                  }}
-                  className="flex items-center gap-2 px-4 py-2 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-300 transition-colors"
-                >
-                  <Volume2 className="w-4 h-4" /> Preview Voice
-                </button>
-                <button
-                  onClick={() => {
-                    if (voices.length > 0) {
-                      const randomVoice = voices[Math.floor(Math.random() * voices.length)];
-                      const styles = ['Professional', 'Friendly', 'Conversational', 'Strict/Technical'];
-                      const randomStyle = styles[Math.floor(Math.random() * styles.length)];
-                      const avatars = ['professional_male', 'professional_female'];
-                      const randomAvatar = avatars[Math.floor(Math.random() * avatars.length)];
-                      setInterviewerConfig({
-                        avatar: randomAvatar,
-                        voiceURI: randomVoice.voiceURI,
-                        region: randomVoice.lang,
-                        style: randomStyle,
-                        speed: 1.0
-                      });
-                      toast.info(`Randomized: ${randomStyle} ${randomAvatar.split('_')[1]}`);
-                    }
-                  }}
-                  className="flex items-center gap-2 px-4 py-2 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-300 transition-colors"
-                >
-                  <Shuffle className="w-4 h-4" /> Randomize
-                </button>
-              </div>
-
-            </div>
-          </div>
-
-          <div className="flex justify-end pt-4 border-t dark:border-darkBorder border-slate-100 mt-6">
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <button
-              onClick={handleStartInterview}
-              disabled={startLoading}
-              className="flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-500 shadow-md shadow-indigo-600/20 hover:shadow-indigo-600/35 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              type="button"
+              onClick={() => setJoinOpen(true)}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-medium border border-slate-200 dark:border-slate-800 bg-white dark:bg-darkCard text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors cursor-pointer"
             >
-              {startLoading ? (
-                <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
-              ) : (
-                <>
-                  {isScheduled ? 'Schedule AI Interview' : 'Start AI Interview Session'}
-                  {isScheduled ? (
-                    <Calendar className="w-4 h-4" />
-                  ) : (
-                    <Play className="w-4 h-4 fill-white" />
-                  )}
-                </>
-              )}
+              <LogIn className="w-4 h-4 text-[#F97316]" />
+              Join Interview
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate('/live-interview/schedule')}
+              className="hv-btn-primary px-4 py-2 text-xs sm:text-sm cursor-pointer"
+            >
+              <CalendarPlus className="w-4 h-4" />
+              Schedule Interview
             </button>
           </div>
-        </div>
-      </div>
+        </header>
 
-      {/* Analytics Visualizations */}
-     
+        {/* Error State */}
+        {error && (
+          <div className="p-4 rounded-xl border border-rose-500/25 bg-rose-500/10 text-rose-500 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm">
+            <span className="flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              {error}
+            </span>
+            <button
+              type="button"
+              onClick={loadInterviews}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-rose-500/30 hover:bg-rose-500/15 transition-colors self-start sm:self-center cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              Retry
+            </button>
+          </div>
+        )}
 
-      {/* Upcoming & Ongoing Sessions */}
-      {upcomingSessions.length > 0 && (
-        <div className="p-6 rounded-2xl border dark:border-darkBorder dark:bg-darkCard bg-white border-lightBorder space-y-6">
-          <h3 className="text-lg font-bold dark:text-white text-slate-900 flex items-center gap-2">
-            <Calendar className="w-5 h-5 text-indigo-500" />
-            Upcoming & Active Scheduled Sessions
-          </h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {upcomingSessions.map((session) => (
-              <div key={session._id} className="p-5 rounded-2xl border dark:border-darkBorder dark:bg-darkBg bg-slate-50 border-slate-200 flex flex-col justify-between space-y-4 hover:border-indigo-500/40 transition-colors">
-                <div className="flex justify-between items-start">
-                  <div>
-                    <h4 className="text-base font-bold dark:text-white text-slate-800">
-                      {session.interviewType === 'HR' ? 'HR Interview' : `${session.technology} Interview`}
-                    </h4>
-                    <p className="text-xs dark:text-slate-400 text-slate-500 font-semibold uppercase tracking-wider mt-0.5">
-                      Difficulty: <span className="text-indigo-400">{session.difficulty}</span>
+        {loading ? (
+          <div className="space-y-6 animate-pulse">
+            <div className="h-24 rounded-xl bg-white dark:bg-darkCard border border-slate-200 dark:border-slate-800" />
+            <div className="h-44 rounded-xl bg-white dark:bg-darkCard border border-slate-200 dark:border-slate-800" />
+          </div>
+        ) : (
+          <div className="space-y-8">
+            {/* Live Interviews Section */}
+            <section className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Radio className="w-4 h-4 text-emerald-500" />
+                  <span>Live Interviews</span>
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/20 tabular-nums">
+                    {liveInterviews.length}
+                  </span>
+                </h2>
+              </div>
+
+              {liveInterviews.length === 0 ? (
+                <div className="p-5 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-white dark:bg-darkCard/50 text-xs sm:text-sm text-slate-500 dark:text-slate-400 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <span>No interviews are currently in progress.</span>
+                  <button
+                    type="button"
+                    onClick={() => setJoinOpen(true)}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline self-start sm:self-auto cursor-pointer"
+                  >
+                    Join with a Meeting ID
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ) : (
+                <div className="rounded-xl border border-green-200 dark:border-green-500/30 bg-white dark:bg-darkCard divide-y divide-[#E2E8F0] dark:divide-darkBorder overflow-hidden">
+                  {liveInterviews.map((item) => {
+                    const id = item._id || item.id;
+                    const startLabel = item.startedAt || item.scheduledAt;
+                    return (
+                      <div
+                        key={id}
+                        className="p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wide bg-orange-50 dark:bg-orange-500/10 text-[#F97316] dark:text-orange-400 border border-orange-200 dark:border-orange-500/25">
+                              <span className="w-1.5 h-1.5 rounded-full bg-[#F97316]" />
+                              Live
+                            </span>
+                            <span className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                              {item.candidateName || item.title}
+                            </span>
+                            {item.title && item.candidateName && (
+                              <span className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                                • {item.title}
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
+                            <span className="inline-flex items-center gap-1">
+                              <Clock className="w-3.5 h-3.5" />
+                              {formatTimeLabel(startLabel)}
+                            </span>
+                            <span>•</span>
+                            <span>{item.duration} mins</span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <Link
+                            to={`/live-interview/details/${id}`}
+                            className="px-3 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                          >
+                            Details
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => handleJoinInterview(item)}
+                            className="hv-btn-primary px-4 py-2 text-xs cursor-pointer"
+                          >
+                            <Video className="w-3.5 h-3.5" />
+                            Join Interview
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
+            {/* Upcoming Interviews — Compact Notification-Style Rows */}
+            <section className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-semibold text-[#0F172A] dark:text-white flex items-center gap-2">
+                  <Calendar className="w-4 h-4 text-[#2563EB]" />
+                  <span>Upcoming Interviews</span>
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-[#64748B] dark:text-slate-300 tabular-nums">
+                    {upcomingInterviews.length}
+                  </span>
+                </h2>
+              </div>
+
+              {upcomingInterviews.length === 0 ? (
+                <div className="hv-card p-8 text-center space-y-2.5">
+                  <CalendarX2 className="w-7 h-7 text-[#64748B] mx-auto" />
+                  <h3 className="text-sm font-semibold text-[#0F172A] dark:text-white">
+                    No upcoming interviews scheduled
+                  </h3>
+                  <p className="text-xs text-[#64748B] dark:text-slate-400 max-w-sm mx-auto">
+                    Schedule a one-on-one session to generate a meeting link and invite participants.
+                  </p>
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={() => navigate('/live-interview/schedule')}
+                      className="hv-btn-primary px-4 py-2 text-xs cursor-pointer"
+                    >
+                      <CalendarPlus className="w-3.5 h-3.5" />
+                      Schedule Interview
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="hv-card divide-y divide-[#E2E8F0] dark:divide-darkBorder overflow-hidden">
+                  {upcomingInterviews.map((item) => {
+                    const id = item._id || item.id;
+                    const typeLabel = item.interviewType
+                      ? `${item.interviewType} Interview`
+                      : 'One-on-One Interview';
+                    return (
+                      <div
+                        key={id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => navigate(`/live-interview/details/${id}`)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            navigate(`/live-interview/details/${id}`);
+                          }
+                        }}
+                        className="px-4 py-3.5 sm:px-5 flex items-center justify-between gap-4 hover:bg-[#F8FAFC] dark:hover:bg-slate-800/40 transition-colors cursor-pointer group focus:outline-none focus:bg-[#F8FAFC] dark:focus:bg-slate-800/50"
+                      >
+                        <div className="min-w-0 space-y-1">
+                          <p className="text-sm font-semibold text-[#0F172A] dark:text-white truncate">
+                            {item.candidateName || item.title || 'Candidate'}
+                          </p>
+                          <p className="text-xs text-[#64748B] dark:text-slate-400 truncate">
+                            {typeLabel} · {formatTimeLabel(item.scheduledAt)}
+                          </p>
+                          <p className="text-[11px] font-medium text-[#64748B] dark:text-slate-500">
+                            {formatDateLabel(item.scheduledAt)}
+                          </p>
+                        </div>
+
+                        <div className="flex flex-col items-end gap-2 shrink-0">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wide bg-blue-50 dark:bg-blue-500/10 text-[#2563EB] dark:text-blue-400 border border-blue-200 dark:border-blue-500/20">
+                            Upcoming
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-xs font-medium text-[#F97316] dark:text-orange-400 group-hover:underline">
+                            View Details
+                            <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
+            {/* Single Entry Point to Interview Management */}
+            <section className="pt-2 border-t border-[#E2E8F0] dark:border-darkBorder">
+              <Link
+                to="/live-interview/management"
+                className="group hv-card px-5 py-4 flex items-center justify-between gap-4 hover:border-[#F97316]/50 transition-colors"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-lg border border-[#E2E8F0] dark:border-darkBorder bg-[#F8FAFC] dark:bg-darkBg flex items-center justify-center text-[#0F172A] dark:text-slate-300 shrink-0">
+                    <FolderKanban className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-[#0F172A] dark:text-white">
+                      Interview Management
+                    </p>
+                    <p className="text-xs text-[#64748B] dark:text-slate-400 truncate">
+                      History, recordings, analytics & reports
                     </p>
                   </div>
-                  <span className={`text-[10px] px-2.5 py-1 rounded-full font-bold uppercase tracking-wider border ${session.status === 'started'
-                      ? 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20 animate-pulse'
-                      : 'text-indigo-500 bg-indigo-500/10 border-indigo-500/20'
-                    }`}>
-                    {session.status}
-                  </span>
                 </div>
 
-                <div className="space-y-1.5 text-xs dark:text-slate-400 text-slate-600 font-medium">
-                  {session.isScheduled && session.scheduledAt && (
-                    <div className="flex items-center gap-1.5">
-                      <Calendar className="w-4 h-4 text-slate-400" />
-                      <span>
-                        Scheduled: {new Date(session.scheduledAt).toLocaleString('en-US', {
-                          weekday: 'short',
-                          month: 'short',
-                          day: 'numeric',
-                          hour: 'numeric',
-                          minute: '2-digit',
-                          hour12: true,
-                        })}
-                      </span>
-                    </div>
-                  )}
-                  <div className="flex items-center gap-1.5">
-                    <Timer className="w-4 h-4 text-slate-400" />
-                    <span>Duration: {session.duration || 1.0} hours</span>
-                  </div>
-                </div>
-
-                <div className="flex justify-end pt-2 border-t dark:border-darkBorder/60 border-slate-200/60">
-                  <button
-                    onClick={() => navigate(`/interview/${session._id}`)}
-                    className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-500 transition-colors cursor-pointer"
-                  >
-                    {session.status === 'started' ? 'Resume Interview' : 'Start Session'}
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            ))}
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F97316] dark:text-orange-400 shrink-0">
+                  Interview Management
+                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                </span>
+              </Link>
+            </section>
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
-      {/* History List */}
-     
+      <JoinMeetingModal
+        open={joinOpen}
+        onClose={() => setJoinOpen(false)}
+        onJoinSubmit={handleJoinSubmit}
+      />
     </div>
   );
 };

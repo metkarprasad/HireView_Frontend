@@ -188,57 +188,58 @@ const AIInterview = () => {
   const PIE_COLORS = ['#6366f1', '#10b981', '#f59e0b'];
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10 transition-colors duration-300 dark:bg-darkBg bg-lightBg min-h-[calc(100vh-4rem)]">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6 bg-[#F8FAFC] dark:bg-darkBg min-h-[calc(100vh-3.5rem)]">
       {/* Header */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b dark:border-darkBorder border-slate-200 pb-6">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-[#E2E8F0] dark:border-darkBorder pb-5">
         <div>
-          <h1 className="text-3xl font-extrabold tracking-tight dark:text-white text-slate-900">
-            Interview Prep Center
+          <h1 className="text-2xl font-semibold tracking-tight text-[#0F172A] dark:text-white">
+            AI Interview Setup
           </h1>
-          <p className="mt-1.5 text-sm dark:text-slate-400 text-slate-500">
-            Track performance metrics, review historical attempts, and practice technical questions.
+          <p className="mt-1 text-sm text-[#64748B] dark:text-slate-400">
+            Configure a technical or HR AI interview session tailored to your role and difficulty tier.
           </p>
         </div>
       </div>
 
       {error && (
-        <div className="p-4 rounded-xl flex items-start gap-3 bg-yellow-500/10 border border-yellow-500/20 text-yellow-500 text-sm">
-          <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
+        <div className="p-4 rounded-lg flex items-start gap-2.5 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 text-[#D97706] dark:text-amber-400 text-xs">
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
           <span>{error}</span>
         </div>
       )}
 
-      {/* Hero Analytics Cards */}
-
-
       {/* Start Interview Wizard Section */}
-      <div className="p-6 md:p-8 rounded-2xl border dark:border-darkBorder dark:bg-darkCard bg-white border-lightBorder glow-indigo">
-        <h2 className="text-xl font-bold dark:text-white text-slate-900 mb-6 flex items-center gap-2">
-          <Brain className="w-5 h-5 text-indigo-500 animate-pulse" />
+      <div className="hv-card p-6 sm:p-7">
+        <h2 className="text-base font-semibold text-[#0F172A] dark:text-white mb-5 flex items-center gap-2">
+          <Brain className="w-4 h-4 text-[#F97316]" />
           Configure New AI Interview
         </h2>
 
         {/* Interview Type Selector */}
-        <div className="mb-8">
-          <span className="block text-sm font-semibold dark:text-slate-300 text-slate-700 mb-3">
+        <div className="mb-6">
+          <span className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] dark:text-slate-400 mb-2.5">
             1. Select Interview Type
           </span>
-          <div className="flex gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <button
+              type="button"
               onClick={() => setInterviewType('Technical')}
-              className={`flex-1 p-4 rounded-xl border font-bold transition-all ${interviewType === 'Technical'
-                  ? 'border-indigo-500 bg-indigo-500/10 text-indigo-500 shadow-md'
-                  : 'dark:border-darkBorder dark:bg-darkBg bg-white text-slate-600 hover:bg-slate-50'
-                }`}
+              className={`p-3.5 rounded-lg border text-sm font-semibold transition-colors cursor-pointer ${
+                interviewType === 'Technical'
+                  ? 'border-[#F97316] bg-orange-50 dark:bg-orange-500/10 text-[#F97316] dark:text-orange-400'
+                  : 'border-[#E2E8F0] dark:border-darkBorder bg-white dark:bg-darkBg text-[#0F172A] dark:text-slate-300 hover:bg-[#F8FAFC] dark:hover:bg-slate-800/50'
+              }`}
             >
               Technical Interview
             </button>
             <button
+              type="button"
               onClick={() => setInterviewType('HR')}
-              className={`flex-1 p-4 rounded-xl border font-bold transition-all ${interviewType === 'HR'
-                  ? 'border-emerald-500 bg-emerald-500/10 text-emerald-500 shadow-md'
-                  : 'dark:border-darkBorder dark:bg-darkBg bg-white text-slate-600 hover:bg-slate-50'
-                }`}
+              className={`p-3.5 rounded-lg border text-sm font-semibold transition-colors cursor-pointer ${
+                interviewType === 'HR'
+                  ? 'border-[#F97316] bg-orange-50 dark:bg-orange-500/10 text-[#F97316] dark:text-orange-400'
+                  : 'border-[#E2E8F0] dark:border-darkBorder bg-white dark:bg-darkBg text-[#0F172A] dark:text-slate-300 hover:bg-[#F8FAFC] dark:hover:bg-slate-800/50'
+              }`}
             >
               HR Interview
             </button>
@@ -249,20 +250,22 @@ const AIInterview = () => {
         <div className="space-y-6">
           {interviewType === 'Technical' && (
             <div>
-              <span className="block text-sm font-semibold dark:text-slate-300 text-slate-700 mb-3">
+              <span className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] dark:text-slate-400 mb-2.5">
                 2. Choose Technology Profile
               </span>
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-9 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-9 gap-2.5">
                 {TECHNOLOGIES.map((tech) => (
                   <button
                     key={tech.id}
+                    type="button"
                     onClick={() => setSelectedTech(tech.id)}
-                    className={`p-3 rounded-xl border flex flex-col items-center text-center transition-all ${selectedTech === tech.id
-                        ? 'border-indigo-500 bg-indigo-500/10 text-indigo-400 scale-[1.02]'
-                        : 'dark:border-darkBorder dark:bg-darkBg dark:text-slate-400 dark:hover:bg-slate-800 bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                      }`}
+                    className={`p-2.5 rounded-lg border flex flex-col items-center text-center transition-colors cursor-pointer ${
+                      selectedTech === tech.id
+                        ? 'border-[#F97316] bg-orange-50 dark:bg-orange-500/10 text-[#F97316] dark:text-orange-400'
+                        : 'border-[#E2E8F0] dark:border-darkBorder bg-white dark:bg-darkBg text-[#0F172A] dark:text-slate-300 hover:bg-[#F8FAFC] dark:hover:bg-slate-800/50'
+                    }`}
                   >
-                    <span className="text-sm font-bold">{tech.name}</span>
+                    <span className="text-xs font-semibold">{tech.name}</span>
                   </button>
                 ))}
               </div>
@@ -271,25 +274,34 @@ const AIInterview = () => {
 
           {/* Difficulty Cards */}
           <div>
-            <span className="block text-sm font-semibold dark:text-slate-300 text-slate-700 mb-3">
+            <span className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] dark:text-slate-400 mb-2.5">
               {interviewType === 'Technical' ? '3' : '2'}. Select Experience Tier
             </span>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               {DIFFICULTIES.map((diff) => (
                 <button
                   key={diff.id}
+                  type="button"
                   onClick={() => setSelectedDiff(diff.id)}
-                  className={`p-4 rounded-xl border text-left transition-all flex flex-col justify-between ${selectedDiff === diff.id
-                      ? 'border-indigo-500 bg-indigo-500/10 glow-indigo'
-                      : 'dark:border-darkBorder dark:bg-darkBg bg-white border-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
-                    }`}
+                  className={`p-4 rounded-lg border text-left transition-colors flex flex-col justify-between cursor-pointer ${
+                    selectedDiff === diff.id
+                      ? 'border-[#F97316] bg-orange-50/70 dark:bg-orange-500/10'
+                      : 'border-[#E2E8F0] dark:border-darkBorder bg-white dark:bg-darkBg hover:bg-[#F8FAFC] dark:hover:bg-slate-800/50'
+                  }`}
                 >
                   <div className="flex justify-between items-center w-full">
-                    <span className="text-sm font-bold dark:text-white text-slate-800">{diff.label}</span>
-                    <span className={`text-[10px] px-2 py-0.5 rounded font-mono ${selectedDiff === diff.id ? 'bg-indigo-500/20 text-indigo-400' : 'dark:bg-slate-800 bg-slate-100 dark:text-slate-400 text-slate-600'
-                      }`}>{diff.level}</span>
+                    <span className="text-sm font-semibold text-[#0F172A] dark:text-white">{diff.label}</span>
+                    <span
+                      className={`text-[10px] px-2 py-0.5 rounded font-mono font-semibold ${
+                        selectedDiff === diff.id
+                          ? 'bg-orange-100 dark:bg-orange-500/20 text-[#F97316] dark:text-orange-400'
+                          : 'bg-[#F8FAFC] dark:bg-slate-800 text-[#64748B] dark:text-slate-400 border border-[#E2E8F0] dark:border-slate-700'
+                      }`}
+                    >
+                      {diff.level}
+                    </span>
                   </div>
-                  <p className="mt-2 text-xs dark:text-slate-400 text-slate-500 leading-relaxed">
+                  <p className="mt-2 text-xs text-[#64748B] dark:text-slate-400 leading-relaxed">
                     {diff.desc}
                   </p>
                 </button>
@@ -297,13 +309,13 @@ const AIInterview = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-6 border-t dark:border-darkBorder border-slate-100">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-5 border-t border-[#E2E8F0] dark:border-darkBorder">
             {/* Experience Input */}
             <div className="md:col-span-2">
-              <span className="block text-sm font-semibold dark:text-slate-300 text-slate-700 mb-3">
+              <span className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] dark:text-slate-400 mb-2">
                 {interviewType === 'Technical' ? '4' : '3'}. Candidate Experience (Years)
               </span>
-              <div className="flex items-center gap-4 bg-slate-50 dark:bg-darkBg border dark:border-darkBorder border-slate-200 p-4 rounded-xl">
+              <div className="flex items-center gap-4 bg-[#F8FAFC] dark:bg-darkBg border border-[#E2E8F0] dark:border-darkBorder p-4 rounded-lg">
                 <div className="flex-grow space-y-1">
                   <input
                     type="range"
@@ -312,27 +324,27 @@ const AIInterview = () => {
                     step="1"
                     value={experience}
                     onChange={(e) => setExperience(parseInt(e.target.value))}
-                    className="w-full accent-indigo-500 cursor-pointer h-2 bg-slate-200 dark:bg-darkBorder rounded-lg appearance-none"
+                    className="w-full accent-[#F97316] cursor-pointer h-2 bg-slate-200 dark:bg-darkBorder rounded-lg appearance-none"
                   />
-                  <div className="flex justify-between text-[10px] dark:text-slate-500 text-slate-400 font-semibold font-mono">
+                  <div className="flex justify-between text-[10px] text-[#64748B] font-medium font-mono">
                     <span>0 (Fresher)</span>
                     <span>10 yrs</span>
                     <span>20+ yrs</span>
                   </div>
                 </div>
-                <div className="text-center bg-indigo-500/10 border border-indigo-500/25 px-4 py-2 rounded-lg shrink-0">
-                  <span className="block text-lg font-bold text-indigo-400 font-mono">{experience}</span>
-                  <span className="block text-[10px] text-indigo-300 font-semibold uppercase tracking-wider">Years</span>
+                <div className="text-center bg-white dark:bg-darkCard border border-[#E2E8F0] dark:border-darkBorder px-4 py-2 rounded-lg shrink-0">
+                  <span className="block text-base font-semibold text-[#F97316] font-mono tabular-nums">{experience}</span>
+                  <span className="block text-[10px] text-[#64748B] font-semibold uppercase tracking-wider">Years</span>
                 </div>
               </div>
             </div>
 
             {/* Duration Input */}
             <div>
-              <span className="block text-sm font-semibold dark:text-slate-300 text-slate-700 mb-3">
+              <span className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] dark:text-slate-400 mb-2">
                 {interviewType === 'Technical' ? '5' : '4'}. Interview Duration
               </span>
-              <div className="flex items-center gap-4 bg-slate-50 dark:bg-darkBg border dark:border-darkBorder border-slate-200 p-4 rounded-xl">
+              <div className="flex items-center gap-4 bg-[#F8FAFC] dark:bg-darkBg border border-[#E2E8F0] dark:border-darkBorder p-4 rounded-lg">
                 <div className="flex-grow space-y-1">
                   <input
                     type="range"
@@ -341,37 +353,37 @@ const AIInterview = () => {
                     step="0.5"
                     value={duration}
                     onChange={(e) => setDuration(parseFloat(e.target.value))}
-                    className="w-full accent-indigo-500 cursor-pointer h-2 bg-slate-200 dark:bg-darkBorder rounded-lg appearance-none"
+                    className="w-full accent-[#F97316] cursor-pointer h-2 bg-slate-200 dark:bg-darkBorder rounded-lg appearance-none"
                   />
-                  <div className="flex justify-between text-[10px] dark:text-slate-500 text-slate-400 font-semibold font-mono">
+                  <div className="flex justify-between text-[10px] text-[#64748B] font-medium font-mono">
                     <span>0.5 hr</span>
                     <span>2.0 hr</span>
                     <span>4.0 hr</span>
                   </div>
                 </div>
-                <div className="text-center bg-indigo-500/10 border border-indigo-500/25 px-4 py-2 rounded-lg shrink-0">
-                  <span className="block text-lg font-bold text-indigo-400 font-mono">{duration}</span>
-                  <span className="block text-[10px] text-indigo-300 font-semibold uppercase tracking-wider">Hours</span>
+                <div className="text-center bg-white dark:bg-darkCard border border-[#E2E8F0] dark:border-darkBorder px-4 py-2 rounded-lg shrink-0">
+                  <span className="block text-base font-semibold text-[#F97316] font-mono tabular-nums">{duration}</span>
+                  <span className="block text-[10px] text-[#64748B] font-semibold uppercase tracking-wider">Hours</span>
                 </div>
               </div>
             </div>
 
             {/* Schedule Input */}
             <div>
-              <span className="block text-sm font-semibold dark:text-slate-300 text-slate-700 mb-3">
+              <span className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] dark:text-slate-400 mb-2">
                 {interviewType === 'Technical' ? '6' : '5'}. Schedule Options
               </span>
-              <div className="bg-slate-50 dark:bg-darkBg border dark:border-darkBorder border-slate-200 p-4 rounded-xl space-y-3">
+              <div className="bg-[#F8FAFC] dark:bg-darkBg border border-[#E2E8F0] dark:border-darkBorder p-4 rounded-lg space-y-3">
                 <div className="flex items-center gap-3">
                   <input
                     type="checkbox"
                     id="schedule-toggle"
                     checked={isScheduled}
                     onChange={(e) => setIsScheduled(e.target.checked)}
-                    className="w-4 h-4 text-indigo-600 bg-slate-100 border-slate-300 rounded focus:ring-indigo-500 dark:focus:ring-indigo-600 dark:ring-offset-slate-800 dark:bg-slate-700 dark:border-slate-600 cursor-pointer"
+                    className="w-4 h-4 accent-[#F97316] rounded border-[#E2E8F0] cursor-pointer"
                   />
-                  <label htmlFor="schedule-toggle" className="text-sm font-semibold dark:text-slate-300 text-slate-700 cursor-pointer select-none">
-                    Schedule for a future date/time?
+                  <label htmlFor="schedule-toggle" className="text-xs font-semibold text-[#0F172A] dark:text-slate-200 cursor-pointer select-none">
+                    Schedule for a future date/time
                   </label>
                 </div>
 
@@ -382,7 +394,7 @@ const AIInterview = () => {
                       value={scheduledAt}
                       min={new Date(Date.now() + 60000).toISOString().slice(0, 16)}
                       onChange={(e) => setScheduledAt(e.target.value)}
-                      className="block w-full px-3 py-2 rounded-lg border text-sm outline-none dark:bg-slate-800 dark:border-darkBorder dark:text-white bg-white border-slate-200 text-slate-900 focus:border-indigo-600 dark:focus:border-indigo-500"
+                      className="hv-input px-3 py-2 text-xs"
                     />
                   </div>
                 )}
@@ -390,19 +402,19 @@ const AIInterview = () => {
             </div>
           </div>
 
-          <div className="pt-6 border-t dark:border-darkBorder border-slate-100">
-            <span className="block text-sm font-semibold dark:text-slate-300 text-slate-700 mb-3 flex items-center gap-2">
-              <UserCircle className="w-5 h-5 text-indigo-500" />
+          <div className="pt-5 border-t border-[#E2E8F0] dark:border-darkBorder">
+            <span className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] dark:text-slate-400 mb-3 flex items-center gap-2">
+              <UserCircle className="w-4 h-4 text-[#F97316]" />
               {interviewType === 'Technical' ? '7' : '6'}. Custom AI Interviewer
             </span>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 bg-slate-50 dark:bg-darkBg border dark:border-darkBorder border-slate-200 p-4 rounded-xl">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 bg-[#F8FAFC] dark:bg-darkBg border border-[#E2E8F0] dark:border-darkBorder p-4 rounded-lg">
 
               <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1">Avatar</label>
+                <label className="block text-xs font-medium text-[#64748B] mb-1">Avatar</label>
                 <select
                   value={interviewerConfig.avatar}
                   onChange={(e) => setInterviewerConfig({ ...interviewerConfig, avatar: e.target.value })}
-                  className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2 text-sm text-slate-700 dark:text-slate-300 outline-none focus:border-indigo-500"
+                  className="hv-input p-2 text-xs"
                 >
                   <option value="professional_male">Professional Male</option>
                   <option value="professional_female">Professional Female</option>
@@ -410,14 +422,14 @@ const AIInterview = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1">Voice / Accent</label>
+                <label className="block text-xs font-medium text-[#64748B] mb-1">Voice / Accent</label>
                 <select
                   value={interviewerConfig.voiceURI}
                   onChange={(e) => {
                     const selectedVoice = voices.find(v => v.voiceURI === e.target.value);
                     setInterviewerConfig({ ...interviewerConfig, voiceURI: e.target.value, region: selectedVoice?.lang || 'Default' });
                   }}
-                  className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2 text-sm text-slate-700 dark:text-slate-300 outline-none focus:border-indigo-500"
+                  className="hv-input p-2 text-xs"
                 >
                   {voices.map((v, i) => (
                     <option key={i} value={v.voiceURI}>{v.name} ({v.lang})</option>
@@ -426,11 +438,11 @@ const AIInterview = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1">Speaking Style</label>
+                <label className="block text-xs font-medium text-[#64748B] mb-1">Speaking Style</label>
                 <select
                   value={interviewerConfig.style}
                   onChange={(e) => setInterviewerConfig({ ...interviewerConfig, style: e.target.value })}
-                  className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2 text-sm text-slate-700 dark:text-slate-300 outline-none focus:border-indigo-500"
+                  className="hv-input p-2 text-xs"
                 >
                   <option value="Professional">Professional</option>
                   <option value="Friendly">Friendly</option>
@@ -440,11 +452,11 @@ const AIInterview = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1">Speaking Speed</label>
+                <label className="block text-xs font-medium text-[#64748B] mb-1">Speaking Speed</label>
                 <select
                   value={interviewerConfig.speed}
                   onChange={(e) => setInterviewerConfig({ ...interviewerConfig, speed: parseFloat(e.target.value) })}
-                  className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2 text-sm text-slate-700 dark:text-slate-300 outline-none focus:border-indigo-500"
+                  className="hv-input p-2 text-xs"
                 >
                   <option value={0.8}>Slow (0.8x)</option>
                   <option value={1.0}>Normal (1.0x)</option>
@@ -452,19 +464,21 @@ const AIInterview = () => {
                 </select>
               </div>
 
-              <div className="md:col-span-2 lg:col-span-4 flex gap-3 mt-2">
+              <div className="md:col-span-2 lg:col-span-4 flex flex-wrap gap-2.5 mt-1">
                 <button
+                  type="button"
                   onClick={() => {
                     ttsService.speak(`Hello, I will be your ${interviewerConfig.style.toLowerCase()} interviewer today.`, {
                       voiceURI: interviewerConfig.voiceURI,
                       speed: interviewerConfig.speed
                     });
                   }}
-                  className="flex items-center gap-2 px-4 py-2 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-300 transition-colors"
+                  className="hv-btn-secondary px-3 py-1.5 text-xs cursor-pointer"
                 >
-                  <Volume2 className="w-4 h-4" /> Preview Voice
+                  <Volume2 className="w-3.5 h-3.5 text-[#F97316]" /> Preview Voice
                 </button>
                 <button
+                  type="button"
                   onClick={() => {
                     if (voices.length > 0) {
                       const randomVoice = voices[Math.floor(Math.random() * voices.length)];
@@ -482,30 +496,31 @@ const AIInterview = () => {
                       toast.info(`Randomized: ${randomStyle} ${randomAvatar.split('_')[1]}`);
                     }
                   }}
-                  className="flex items-center gap-2 px-4 py-2 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-300 transition-colors"
+                  className="hv-btn-secondary px-3 py-1.5 text-xs cursor-pointer"
                 >
-                  <Shuffle className="w-4 h-4" /> Randomize
+                  <Shuffle className="w-3.5 h-3.5" /> Randomize
                 </button>
               </div>
 
             </div>
           </div>
 
-          <div className="flex justify-end pt-4 border-t dark:border-darkBorder border-slate-100 mt-6">
+          <div className="flex justify-end pt-4 border-t border-[#E2E8F0] dark:border-darkBorder mt-5">
             <button
+              type="button"
               onClick={handleStartInterview}
               disabled={startLoading}
-              className="flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-500 shadow-md shadow-indigo-600/20 hover:shadow-indigo-600/35 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              className="hv-btn-primary px-5 py-2.5 text-sm cursor-pointer"
             >
               {startLoading ? (
-                <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
+                <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
               ) : (
                 <>
                   {isScheduled ? 'Schedule AI Interview' : 'Start AI Interview Session'}
                   {isScheduled ? (
                     <Calendar className="w-4 h-4" />
                   ) : (
-                    <Play className="w-4 h-4 fill-white" />
+                    <Play className="w-4 h-4 fill-current" />
                   )}
                 </>
               )}
@@ -514,40 +529,38 @@ const AIInterview = () => {
         </div>
       </div>
 
-      {/* Analytics Visualizations */}
-     
-
       {/* Upcoming & Ongoing Sessions */}
       {upcomingSessions.length > 0 && (
-        <div className="p-6 rounded-2xl border dark:border-darkBorder dark:bg-darkCard bg-white border-lightBorder space-y-6">
-          <h3 className="text-lg font-bold dark:text-white text-slate-900 flex items-center gap-2">
-            <Calendar className="w-5 h-5 text-indigo-500" />
-            Upcoming & Active Scheduled Sessions
+        <div className="hv-card p-6 space-y-4">
+          <h3 className="text-base font-semibold text-[#0F172A] dark:text-white flex items-center gap-2">
+            <Calendar className="w-4 h-4 text-[#F97316]" />
+            Upcoming & Active Sessions
           </h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {upcomingSessions.map((session) => (
-              <div key={session._id} className="p-5 rounded-2xl border dark:border-darkBorder dark:bg-darkBg bg-slate-50 border-slate-200 flex flex-col justify-between space-y-4 hover:border-indigo-500/40 transition-colors">
-                <div className="flex justify-between items-start">
+              <div key={session._id} className="p-4 rounded-lg border border-[#E2E8F0] dark:border-darkBorder bg-[#F8FAFC] dark:bg-darkBg flex flex-col justify-between space-y-3 hover:border-[#F97316]/40 transition-colors">
+                <div className="flex justify-between items-start gap-2">
                   <div>
-                    <h4 className="text-base font-bold dark:text-white text-slate-800">
+                    <h4 className="text-sm font-semibold text-[#0F172A] dark:text-white">
                       {session.interviewType === 'HR' ? 'HR Interview' : `${session.technology} Interview`}
                     </h4>
-                    <p className="text-xs dark:text-slate-400 text-slate-500 font-semibold uppercase tracking-wider mt-0.5">
-                      Difficulty: <span className="text-indigo-400">{session.difficulty}</span>
+                    <p className="text-xs text-[#64748B] dark:text-slate-400 mt-0.5">
+                      Difficulty: <span className="font-medium text-[#0F172A] dark:text-slate-200">{session.difficulty}</span>
                     </p>
                   </div>
-                  <span className={`text-[10px] px-2.5 py-1 rounded-full font-bold uppercase tracking-wider border ${session.status === 'started'
-                      ? 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20 animate-pulse'
-                      : 'text-indigo-500 bg-indigo-500/10 border-indigo-500/20'
-                    }`}>
+                  <span className={`text-[11px] px-2 py-0.5 rounded-md font-semibold uppercase tracking-wide border ${
+                    session.status === 'started'
+                      ? 'text-[#F97316] bg-orange-50 dark:bg-orange-500/10 border-orange-200 dark:border-orange-500/25'
+                      : 'text-[#2563EB] bg-blue-50 dark:bg-blue-500/10 border-blue-200 dark:border-blue-500/25'
+                  }`}>
                     {session.status}
                   </span>
                 </div>
 
-                <div className="space-y-1.5 text-xs dark:text-slate-400 text-slate-600 font-medium">
+                <div className="space-y-1 text-xs text-[#64748B] dark:text-slate-400">
                   {session.isScheduled && session.scheduledAt && (
                     <div className="flex items-center gap-1.5">
-                      <Calendar className="w-4 h-4 text-slate-400" />
+                      <Calendar className="w-3.5 h-3.5" />
                       <span>
                         Scheduled: {new Date(session.scheduledAt).toLocaleString('en-US', {
                           weekday: 'short',
@@ -561,15 +574,16 @@ const AIInterview = () => {
                     </div>
                   )}
                   <div className="flex items-center gap-1.5">
-                    <Timer className="w-4 h-4 text-slate-400" />
+                    <Timer className="w-3.5 h-3.5" />
                     <span>Duration: {session.duration || 1.0} hours</span>
                   </div>
                 </div>
 
-                <div className="flex justify-end pt-2 border-t dark:border-darkBorder/60 border-slate-200/60">
+                <div className="flex justify-end pt-2 border-t border-[#E2E8F0] dark:border-darkBorder">
                   <button
+                    type="button"
                     onClick={() => navigate(`/interview/${session._id}`)}
-                    className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-500 transition-colors cursor-pointer"
+                    className="hv-btn-primary px-3.5 py-1.5 text-xs cursor-pointer"
                   >
                     {session.status === 'started' ? 'Resume Interview' : 'Start Session'}
                     <ChevronRight className="w-3.5 h-3.5" />
@@ -580,9 +594,6 @@ const AIInterview = () => {
           </div>
         </div>
       )}
-
-      {/* History List */}
-     
     </div>
   );
 };

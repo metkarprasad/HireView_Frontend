@@ -117,44 +117,47 @@ const Login = () => {
 
   if (processingGoogle) {
     return (
-      <div className="min-h-[calc(100vh-4rem)] flex flex-col items-center justify-center px-4 dark:bg-darkBg bg-lightBg transition-colors duration-300">
-        <div className="relative w-16 h-16 mb-4">
-          <div className="absolute top-0 left-0 w-full h-full border-4 border-indigo-500/20 rounded-full"></div>
-          <div className="absolute top-0 left-0 w-full h-full border-4 border-t-indigo-500 rounded-full animate-spin"></div>
+      <div className="min-h-[calc(100vh-3.5rem)] flex flex-col items-center justify-center px-4 bg-[#F8FAFC] dark:bg-darkBg">
+        <div className="relative w-10 h-10 mb-4">
+          <div className="absolute inset-0 border-[3px] border-orange-500/20 rounded-full"></div>
+          <div className="absolute inset-0 border-[3px] border-t-[#F97316] rounded-full animate-spin"></div>
         </div>
-        <h3 className="text-xl font-bold dark:text-white text-slate-800">Signing in with Google...</h3>
-        <p className="text-sm dark:text-slate-400 text-slate-500 mt-2">Setting up your session</p>
+        <h3 className="text-base font-semibold text-[#0F172A] dark:text-white">Signing in with Google...</h3>
+        <p className="text-xs text-[#64748B] dark:text-slate-400 mt-1">Setting up your workspace session</p>
       </div>
     );
   }
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 dark:bg-darkBg bg-lightBg transition-colors duration-300">
-      <div className="w-full max-w-md p-8 rounded-2xl shadow-xl border dark:border-darkBorder dark:bg-darkCard bg-white border-lightBorder transition-all duration-300">
-        <div className="text-center mb-8">
-          <h2 className="text-3xl font-extrabold tracking-tight dark:text-white text-slate-900">
-            Welcome Back
-          </h2>
-          <p className="mt-2 text-sm dark:text-slate-400 text-slate-500">
-            Sign in to continue your interview preparation
+    <div className="min-h-[calc(100vh-3.5rem)] flex items-center justify-center px-4 py-10 bg-[#F8FAFC] dark:bg-darkBg">
+      <div className="w-full max-w-md hv-card p-7 sm:p-8 shadow-xs">
+        <div className="text-center mb-6">
+          <div className="w-9 h-9 rounded-lg bg-[#F97316] text-white font-bold text-xs flex items-center justify-center mx-auto mb-3">
+            HV
+          </div>
+          <h1 className="text-xl font-semibold tracking-tight text-[#0F172A] dark:text-white">
+            Sign in to HireView
+          </h1>
+          <p className="mt-1 text-xs text-[#64748B] dark:text-slate-400">
+            Enter your credentials to access your interview workspace
           </p>
         </div>
 
         {location.state?.verifiedEmail && !errorMsg && (
-          <div className="mb-6 p-4 rounded-xl flex items-start gap-3 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-sm">
-            <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5" />
-            <span>Email verified successfully! You can now sign in with your credentials.</span>
+          <div className="mb-5 p-3.5 rounded-lg flex items-start gap-2.5 bg-green-50 dark:bg-green-500/10 border border-green-200 dark:border-green-500/25 text-[#16A34A] dark:text-green-400 text-xs">
+            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>Email verified successfully. You can now sign in with your credentials.</span>
           </div>
         )}
 
           {
             unverifiedMeta?(
-          <div className = "mb-6 p-4 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-500 text-sm space-y-3" >
+          <div className="mb-5 p-3.5 rounded-lg bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 text-[#D97706] dark:text-amber-400 text-xs space-y-2.5" >
             <div className="flex items-start gap-2.5">
-              <ShieldAlert className="w-5 h-5 shrink-0 mt-0.5 text-amber-500" />
+              <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
               <div>
-                <p className="font-semibold text-slate-900 dark:text-white">Email Verification Required</p>
-                <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
+                <p className="font-semibold text-[#0F172A] dark:text-white">Email Verification Required</p>
+                <p className="text-xs text-[#64748B] dark:text-slate-300 mt-0.5">
                   {unverifiedMeta.message || 'Your account requires email verification before you can sign in.'}
                 </p>
               </div>
@@ -171,14 +174,14 @@ const Login = () => {
                   },
                 })
               }
-              className="w-full py-2 px-3 rounded-lg text-xs font-bold text-white bg-amber-600 hover:bg-amber-500 transition-colors shadow-sm"
+              className="w-full py-2 px-3 rounded-lg text-xs font-semibold text-white bg-[#D97706] hover:bg-amber-700 transition-colors cursor-pointer"
             >
               Verify Email Now
             </button>
           </div>
       ) : errorMsg ? (
-      <div className="mb-6 p-4 rounded-xl flex items-start gap-3 bg-red-500/10 border border-red-500/20 text-red-400 text-sm">
-        <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
+      <div className="mb-5 p-3.5 rounded-lg flex items-start gap-2.5 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/25 text-[#DC2626] dark:text-red-400 text-xs">
+        <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
         <span>{errorMsg}</span>
       </div>
         ) : null}
@@ -187,7 +190,7 @@ const Login = () => {
       <button
         type="button"
         onClick={handleGoogleLogin}
-        className="w-full flex items-center justify-center gap-3 py-3 px-4 rounded-xl border font-semibold text-sm transition-all duration-200 shadow-sm dark:bg-darkBg dark:border-darkBorder dark:text-slate-200 dark:hover:bg-slate-800/80 dark:hover:border-slate-700 bg-white border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300"
+        className="w-full hv-btn-secondary py-2.5 px-4 text-sm cursor-pointer"
       >
         <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24">
           <path
@@ -211,24 +214,24 @@ const Login = () => {
       </button>
 
       {/* Divider */}
-      <div className="relative my-6">
+      <div className="relative my-5">
         <div className="absolute inset-0 flex items-center">
-          <div className="w-full border-t dark:border-darkBorder border-slate-200"></div>
+          <div className="w-full border-t border-[#E2E8F0] dark:border-darkBorder"></div>
         </div>
-        <div className="relative flex justify-center text-xs uppercase">
-          <span className="dark:bg-darkCard bg-white px-3 text-slate-400 font-semibold tracking-wider">
+        <div className="relative flex justify-center text-[11px] uppercase">
+          <span className="bg-white dark:bg-darkCard px-3 text-[#64748B] font-medium tracking-wider">
             Or continue with email
           </span>
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label className="block text-sm font-medium dark:text-slate-300 text-slate-700 mb-2">
-            Email Address<span className="text-red-500 font-bold ml-1 cursor-help" title="This field is required">*</span>
+          <label className="block text-xs font-medium text-[#0F172A] dark:text-slate-300 mb-1.5">
+            Email Address<span className="text-[#DC2626] ml-0.5">*</span>
           </label>
           <div className="relative">
-            <span className="absolute inset-y-0 left-0 pl-3 flex items-center dark:text-slate-500 text-slate-400">
+            <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-[#64748B] pointer-events-none">
               <Mail className="w-4 h-4" />
             </span>
             <input
@@ -237,26 +240,26 @@ const Login = () => {
               required
               value={formData.email}
               onChange={handleChange}
-              className="block w-full pl-10 pr-4 py-3 rounded-xl border transition-all text-sm outline-none dark:bg-darkBg dark:border-darkBorder dark:text-white dark:focus:border-indigo-500 bg-white border-slate-200 text-slate-900 focus:border-indigo-600"
+              className="hv-input pl-9 pr-3.5 py-2.5"
               placeholder="you@example.com"
             />
           </div>
         </div>
 
         <div>
-          <div className="flex justify-between items-center mb-2">
-            <label className="block text-sm font-medium dark:text-slate-300 text-slate-700">
-              Password<span className="text-red-500 font-bold ml-1 cursor-help" title="This field is required">*</span>
+          <div className="flex justify-between items-center mb-1.5">
+            <label className="block text-xs font-medium text-[#0F172A] dark:text-slate-300">
+              Password<span className="text-[#DC2626] ml-0.5">*</span>
             </label>
             <Link
               to="/forgot-password"
-              className="text-xs font-semibold text-indigo-500 hover:text-indigo-400 transition-colors"
+              className="text-xs font-medium text-[#F97316] hover:text-[#EA580C] transition-colors"
             >
               Forgot Password?
             </Link>
           </div>
           <div className="relative">
-            <span className="absolute inset-y-0 left-0 pl-3 flex items-center dark:text-slate-500 text-slate-400">
+            <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-[#64748B] pointer-events-none">
               <Lock className="w-4 h-4" />
             </span>
             <input
@@ -265,7 +268,7 @@ const Login = () => {
               required
               value={formData.password}
               onChange={handleChange}
-              className="block w-full pl-10 pr-4 py-3 rounded-xl border transition-all text-sm outline-none dark:bg-darkBg dark:border-darkBorder dark:text-white dark:focus:border-indigo-500 bg-white border-slate-200 text-slate-900 focus:border-indigo-600"
+              className="hv-input pl-9 pr-3.5 py-2.5"
               placeholder="••••••••"
             />
           </div>
@@ -274,10 +277,10 @@ const Login = () => {
         <button
           type="submit"
           disabled={loading}
-          className="w-full flex justify-center items-center gap-2 py-3 px-4 border border-transparent rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 shadow-md shadow-indigo-600/10 hover:shadow-indigo-600/25 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+          className="w-full hv-btn-primary py-2.5 px-4 text-sm cursor-pointer"
         >
           {loading ? (
-            <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
+            <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
           ) : (
             <>
               Sign In
@@ -287,12 +290,12 @@ const Login = () => {
         </button>
       </form>
 
-      <div className="mt-8 text-center border-t dark:border-darkBorder border-slate-100 pt-6">
-        <p className="text-sm dark:text-slate-400 text-slate-500">
+      <div className="mt-6 text-center border-t border-[#E2E8F0] dark:border-darkBorder pt-5">
+        <p className="text-xs text-[#64748B] dark:text-slate-400">
           Don't have an account?{' '}
           <Link
             to="/signup"
-            className="font-semibold text-indigo-500 hover:text-indigo-400 transition-colors"
+            className="font-semibold text-[#F97316] hover:text-[#EA580C] transition-colors"
           >
             Sign up free
           </Link>

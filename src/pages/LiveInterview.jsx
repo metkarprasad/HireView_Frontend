@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { useSocket } from '../context/SocketContext';
@@ -7,8 +7,9 @@ import { useToast } from '../context/ToastContext';
 import AIInterviewer from '../components/AIInterviewer';
 import CandidateFeed from '../components/CandidateFeed';
 import CodeEditor from '../components/CodeEditor';
-import { Play, Square, FastForward, Power, Video, VideoOff, Volume2 } from 'lucide-react';
+import { Play, Square, FastForward, Power, Video, Volume2, Loader2, AlertTriangle } from 'lucide-react';
 import { ttsService } from '../services/ttsService';
+import { sttService } from '../services/sttService';
 import { useInterviewRecorder } from '../features/recording/hooks/useInterviewRecorder';
 import RecordingStatus from '../features/recording/components/RecordingStatus';
 
@@ -35,6 +36,8 @@ const LiveInterview = () => {
     onError: (err) => toast.error(err),
   });
 
+  const [checkingSession, setCheckingSession] = useState(true);
+  const [sessionError, setSessionError] = useState('');
   const [currentQuestion, setCurrentQuestion] = useState('');
   const [transcript, setTranscript] = useState('');
   const [isListening, setIsListening] = useState(false);
@@ -48,13 +51,142 @@ const LiveInterview = () => {
   const [timeRemainingDisplay, setTimeRemainingDisplay] = useState('');
 
   const candidateFeedRef = useRef(null);
+  const completingRef = useRef(false);
+  const redirectTimeoutRef = useRef(null);
+  const stopRecordingRef = useRef(stopRecording);
 
-  // Join interview room on mount
   useEffect(() => {
-    if (enabled && socket && token && id) {
+    stopRecordingRef.current = stopRecording;
+  }, [stopRecording]);
+
+  const cleanupActiveResources = useCallback(() => {
+    if (redirectTimeoutRef.current) {
+      clearTimeout(redirectTimeoutRef.current);
+      redirectTimeoutRef.current = null;
+    }
+    setIsListening(false);
+    ttsService.cancel();
+    sttService.stop();
+    candidateFeedRef.current?.stopMedia?.();
+  }, []);
+
+  const applyQuestionPayload = useCallback((question) => {
+    if (typeof question === 'object' && question !== null) {
+      setCurrentQuestion(question.questionText || '');
+      const isCoding = Boolean(question.codingRequired || question.questionType === 'coding');
+      setCodingRequired(isCoding);
+      if (isCoding) {
+        setCodingMetadata({
+          language: question.language || 'javascript',
+          starterCode: question.starterCode || '',
+        });
+      } else {
+        setCodingMetadata(null);
+      }
+    } else {
+      setCurrentQuestion(question || '');
+      setCodingRequired(false);
+      setCodingMetadata(null);
+    }
+  }, []);
+
+  // Verify interview status before opening camera or joining active session
+  const verifySessionStatus = useCallback(async ({ silent = false } = {}) => {
+    if (!id || !apiUrl) return;
+    if (!silent) {
+      setCheckingSession(true);
+    }
+    try {
+      const res = await axios.get(`${apiUrl}/interviews/${id}`);
+      const interview = res.data?.interview;
+      if (!interview) {
+        setSessionError('Interview session not found.');
+        setCheckingSession(false);
+        return;
+      }
+
+      if (interview.status === 'completed') {
+        completingRef.current = true;
+        setInterviewState('completed');
+        cleanupActiveResources();
+        try {
+          await stopRecordingRef.current?.();
+        } catch {
+          // Ignore recorder stop issues when already completed
+        }
+        navigate(`/history/${id}`, { replace: true });
+        return;
+      }
+
+      if (interview.status === 'cancelled' || interview.status === 'missed') {
+        cleanupActiveResources();
+        setSessionError(`This interview session was ${interview.status} and is no longer active.`);
+        setCheckingSession(false);
+        return;
+      }
+
+      setAttemptId(interview._id || id);
+      if (interview.endsAt) setEndsAt(new Date(interview.endsAt));
+      if (interview.interviewerConfig) setInterviewerConfig(interview.interviewerConfig);
+
+      const questionsList = Array.isArray(interview.questions) ? interview.questions : [];
+      const hasProgress = questionsList.length > 1 || Boolean(questionsList[0]?.answerText);
+
+      if (interview.status === 'started' && hasProgress) {
+        const activeQuestion =
+          questionsList.find((q) => !q.answerText) || questionsList[questionsList.length - 1];
+        if (activeQuestion) {
+          applyQuestionPayload(activeQuestion);
+        }
+        setInterviewState('started');
+      }
+
+      setSessionError('');
+      setCheckingSession(false);
+    } catch (err) {
+      setSessionError(
+        err.response?.data?.message || 'Unable to load this interview session.'
+      );
+      setCheckingSession(false);
+    }
+  }, [id, apiUrl, navigate, cleanupActiveResources, applyQuestionPayload]);
+
+  useEffect(() => {
+    completingRef.current = false;
+    setCheckingSession(true);
+    setSessionError('');
+    setInterviewState('idle');
+    setCurrentQuestion('');
+    setTranscript('');
+    verifySessionStatus();
+
+    const handlePageShow = (event) => {
+      if (event.persisted) {
+        verifySessionStatus({ silent: true });
+      }
+    };
+    window.addEventListener('pageshow', handlePageShow);
+
+    return () => {
+      window.removeEventListener('pageshow', handlePageShow);
+      cleanupActiveResources();
+    };
+  }, [id, verifySessionStatus, cleanupActiveResources]);
+
+  // Join interview room only after verifying session is active (not completed/cancelled)
+  useEffect(() => {
+    if (
+      enabled &&
+      socket &&
+      token &&
+      id &&
+      !checkingSession &&
+      !sessionError &&
+      interviewState !== 'completed'
+    ) {
       joinInterview(id);
     }
-  }, [enabled, socket, token, id, joinInterview]);
+  }, [enabled, socket, token, id, checkingSession, sessionError, interviewState, joinInterview]);
 
   // Listen for AI questions and interview completion
   useEffect(() => {
@@ -67,51 +199,44 @@ const LiveInterview = () => {
     };
 
     const handleQuestion = (question) => {
-      // Question could be an object with metadata now
-      if (typeof question === 'object') {
-        setCurrentQuestion(question.questionText || '');
-        setCodingRequired(question.codingRequired || question.questionType === 'coding');
-        if (question.codingRequired || question.questionType === 'coding') {
-          setCodingMetadata({
-            language: question.language || 'javascript',
-            starterCode: question.starterCode || ''
-          });
-        } else {
-          setCodingMetadata(null);
-        }
-      } else {
-        setCurrentQuestion(question);
-        setCodingRequired(false);
-        setCodingMetadata(null);
-      }
-      
+      applyQuestionPayload(question);
       setInterviewState('started');
       setIsListening(false); // Stop listening when a new question arrives
     };
     
-    const handleCompleted = async (report) => {
+    const handleCompleted = async () => {
+      if (completingRef.current) return;
+      completingRef.current = true;
       setInterviewState('completed');
+      cleanupActiveResources();
       toast.success('Interview completed! Finalizing recording and redirecting to report...');
       try {
-        await stopRecording();
+        await stopRecordingRef.current?.();
       } catch (recErr) {
         console.warn('Error finalizing recording on complete:', recErr);
       }
-      setTimeout(() => {
-        navigate(`/history/${id}`);
-      }, 1500);
+      redirectTimeoutRef.current = setTimeout(() => {
+        navigate(`/history/${id}`, { replace: true });
+      }, 1200);
+    };
+
+    const handleUnavailable = (payload) => {
+      cleanupActiveResources();
+      setSessionError(payload?.message || 'This interview session is no longer active.');
     };
 
     socket.on('attemptCreated', handleAttemptCreated);
     socket.on('question', handleQuestion);
     socket.on('interviewCompleted', handleCompleted);
+    socket.on('interviewUnavailable', handleUnavailable);
     
     return () => {
       socket.off('attemptCreated', handleAttemptCreated);
       socket.off('question', handleQuestion);
       socket.off('interviewCompleted', handleCompleted);
+      socket.off('interviewUnavailable', handleUnavailable);
     };
-  }, [socket, navigate, id, toast, stopRecording]);
+  }, [socket, navigate, id, toast, cleanupActiveResources, applyQuestionPayload]);
 
   // Timer logic
   useEffect(() => {
@@ -211,20 +336,27 @@ const LiveInterview = () => {
   };
 
   const confirmEndInterview = async () => {
+    if (completingRef.current) return;
+    completingRef.current = true;
     setShowConfirmEnd(false);
+    setInterviewState('completed');
     toast.info('Ending interview session and finalizing report...');
-    setIsListening(false);
+    cleanupActiveResources();
     try {
-      // Phase 2: Safely stop local recording and capture final chunk
-      await stopRecording();
-      if (socket) {
-        socket.emit('endInterview', { interviewId: id, attemptId });
-      }
-      await axios.post(`${apiUrl}/interviews/${id}/complete`);
+      const completePromise = axios.post(`${apiUrl}/interviews/${id}/complete`).catch((apiErr) => {
+        if (socket && socket.connected) {
+          socket.emit('endInterview', { interviewId: id, attemptId });
+        }
+        throw apiErr;
+      });
+      const recorderPromise = Promise.resolve(stopRecordingRef.current?.()).catch((recErr) => {
+        console.warn('Error finalizing recording on end:', recErr);
+      });
+      await Promise.allSettled([recorderPromise, completePromise]);
     } catch (err) {
       console.warn('Error completing interview on end:', err.message);
     } finally {
-      navigate(`/history/${id}`);
+      navigate(`/history/${id}`, { replace: true });
     }
   };
 
@@ -242,6 +374,36 @@ const LiveInterview = () => {
     } else {
       avatarState = 'speaking';
     }
+  }
+
+  if (checkingSession) {
+    return (
+      <div className="min-h-screen bg-[#0B0F17] flex flex-col items-center justify-center p-6 text-slate-200">
+        <Loader2 className="w-9 h-9 animate-spin text-[#F97316] mb-3" />
+        <p className="text-sm font-medium text-slate-300">Verifying interview session...</p>
+      </div>
+    );
+  }
+
+  if (sessionError) {
+    return (
+      <div className="min-h-screen bg-[#0B0F17] flex items-center justify-center p-6 text-slate-100">
+        <div className="max-w-md w-full rounded-xl border border-slate-800 bg-[#111827] p-8 text-center space-y-4">
+          <div className="w-12 h-12 rounded-full bg-red-500/10 border border-red-500/20 text-[#DC2626] flex items-center justify-center mx-auto">
+            <AlertTriangle className="w-6 h-6" />
+          </div>
+          <h2 className="text-lg font-semibold text-white">Interview Unavailable</h2>
+          <p className="text-sm text-slate-400 leading-relaxed">{sessionError}</p>
+          <button
+            type="button"
+            onClick={() => navigate('/ai-interview', { replace: true })}
+            className="w-full hv-btn-primary px-5 py-2.5 text-sm cursor-pointer"
+          >
+            Return to Dashboard
+          </button>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -321,9 +483,9 @@ const LiveInterview = () => {
         {interviewState === 'idle' && (
           <button 
             onClick={handleStartInterview}
-            className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white px-6 py-3 rounded-xl font-bold shadow-lg shadow-indigo-600/20 transition-all"
+            className="flex items-center gap-2 bg-[#F97316] hover:bg-[#EA580C] text-white px-6 py-2.5 rounded-lg font-semibold transition-colors cursor-pointer"
           >
-            <Play className="w-5 h-5 fill-current" />
+            <Play className="w-4 h-4 fill-current" />
             Start AI Interview
           </button>
         )}
@@ -332,19 +494,19 @@ const LiveInterview = () => {
           <>
             <button 
               onClick={() => setIsListening(!isListening)}
-              className={`flex items-center gap-2 px-6 py-3 rounded-xl font-bold shadow-lg transition-all ${isListening ? 'bg-red-500 hover:bg-red-400 text-white shadow-red-500/20' : 'bg-slate-700 hover:bg-slate-600 text-white'}`}
+              className={`flex items-center gap-2 px-5 py-2.5 rounded-lg font-semibold transition-colors cursor-pointer ${isListening ? 'bg-[#DC2626] hover:bg-red-700 text-white' : 'bg-slate-700 hover:bg-slate-600 text-white'}`}
             >
-              {isListening ? <Square className="w-5 h-5 fill-current" /> : <Play className="w-5 h-5 fill-current" />}
+              {isListening ? <Square className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current" />}
               {isListening ? 'Stop Listening' : 'Start Answering'}
             </button>
 
             <button 
               onClick={handleNextQuestion}
               disabled={isListening}
-              className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-white px-6 py-3 rounded-xl font-bold shadow-lg shadow-indigo-600/20 transition-all"
+              className="flex items-center gap-2 bg-[#F97316] hover:bg-[#EA580C] disabled:opacity-50 disabled:cursor-not-allowed text-white px-5 py-2.5 rounded-lg font-semibold transition-colors cursor-pointer"
             >
               Next Question
-              <FastForward className="w-5 h-5 fill-current" />
+              <FastForward className="w-4 h-4 fill-current" />
             </button>
 
             <div className="w-px h-8 bg-slate-700 mx-2"></div>

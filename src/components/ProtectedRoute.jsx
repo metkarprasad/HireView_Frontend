@@ -7,13 +7,12 @@ const ProtectedRoute = ({ children }) => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-darkBg text-slate-100 flex flex-col justify-center items-center">
-        {/* Cool modern spinner skeleton */}
-        <div className="relative w-16 h-16">
-          <div className="absolute top-0 left-0 w-full h-full border-4 border-indigo-500/20 rounded-full"></div>
-          <div className="absolute top-0 left-0 w-full h-full border-4 border-t-indigo-500 rounded-full animate-spin"></div>
+      <div className="min-h-screen dark:bg-darkBg bg-[#F8FAFC] dark:text-slate-100 text-[#0F172A] flex flex-col justify-center items-center">
+        <div className="relative w-12 h-12">
+          <div className="absolute top-0 left-0 w-full h-full border-4 border-[#F97316]/20 rounded-full"></div>
+          <div className="absolute top-0 left-0 w-full h-full border-4 border-t-[#F97316] rounded-full animate-spin"></div>
         </div>
-        <p className="mt-4 text-indigo-400 font-medium tracking-wide animate-pulse">Initializing Session...</p>
+        <p className="mt-4 text-xs font-medium dark:text-slate-400 text-[#64748B] tracking-wide">Initializing Session...</p>
       </div>
     );
   }

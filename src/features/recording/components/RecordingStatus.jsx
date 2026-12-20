@@ -39,9 +39,9 @@ export default function RecordingStatus({
   ) {
     return (
       <div
-        className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-medium bg-indigo-500/10 border border-indigo-500/30 text-indigo-300 backdrop-blur-md ${className}`}
+        className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium bg-[#F97316]/10 border border-[#F97316]/30 text-[#F97316] backdrop-blur-md ${className}`}
       >
-        <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-400" />
+        <Loader2 className="w-3.5 h-3.5 animate-spin text-[#F97316]" />
         <span>
           {status === RECORDER_STATE.REQUESTING_PERMISSION
             ? 'Requesting Camera & Mic...'
@@ -108,8 +108,8 @@ export default function RecordingStatus({
               </div>
 
               {currentlyUploading > 0 && (
-                <div className="flex items-center gap-1 text-indigo-300 animate-pulse" title="Uploading in background">
-                  <CloudUpload className="w-3 h-3 text-indigo-400" />
+                <div className="flex items-center gap-1 text-orange-300" title="Uploading in background">
+                  <CloudUpload className="w-3 h-3 text-[#F97316]" />
                   <span>{currentlyUploading} uploading</span>
                 </div>
               )}

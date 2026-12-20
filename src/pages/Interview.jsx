@@ -87,6 +87,15 @@ const Interview = () => {
     } catch (err) {
       console.warn('Speech recognition is not supported or failed to initialize:', err);
     }
+
+    return () => {
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // Ignore stop errors during unmount
+      }
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
   }, []);
 
   useEffect(() => {
@@ -95,41 +104,76 @@ const Interview = () => {
       setAttempt(attemptData);
     };
     const handleQuestion = (question) => {
-      setCurrentQuestion(question);
+      const nextText = typeof question === 'object' ? (question?.questionText || '') : (question || '');
+      if (nextText) setCurrentQuestion(nextText);
       setQuestionIndex((prev) => prev + 1);
     };
     const handleFeedback = (feedback) => {
       toast.info(feedback?.message || 'Feedback received');
     };
-    const handleCompleted = (report) => {
-      navigate(`/history/${id}`);
+    const handleCompleted = () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.stop();
+        } catch {
+          // Ignore stop errors
+        }
+      }
+      setIsListening(false);
+      navigate(`/history/${id}`, { replace: true });
+    };
+    const handleUnavailable = (payload) => {
+      if (timerRef.current) clearInterval(timerRef.current);
+      setError(payload?.message || 'This interview session is no longer active.');
+      setLoading(false);
     };
     socket.on('attemptCreated', handleAttempt);
     socket.on('question', handleQuestion);
     socket.on('feedback', handleFeedback);
     socket.on('interviewCompleted', handleCompleted);
+    socket.on('interviewUnavailable', handleUnavailable);
     return () => {
       socket.off('attemptCreated', handleAttempt);
       socket.off('question', handleQuestion);
       socket.off('feedback', handleFeedback);
       socket.off('interviewCompleted', handleCompleted);
+      socket.off('interviewUnavailable', handleUnavailable);
     };
-  }, [socket, id]);
+  }, [socket, id, navigate, toast]);
 
-  // Fetch / Resume Session on mount
+  // Fetch / Resume Session on mount (and on bfcache pageshow)
   useEffect(() => {
+    let active = true;
+
     const loadSession = async () => {
+      setLoading(true);
       try {
         const res = await axios.get(`${apiUrl}/interviews/${id}`);
+        if (!active) return;
         const data = res.data.interview;
 
+        if (!data) {
+          setError('Interview session not found.');
+          setLoading(false);
+          return;
+        }
+
         if (data.status === 'completed') {
-          navigate(`/history/${id}`);
+          if (timerRef.current) clearInterval(timerRef.current);
+          navigate(`/history/${id}`, { replace: true });
+          return;
+        }
+
+        if (data.status === 'cancelled' || data.status === 'missed') {
+          if (timerRef.current) clearInterval(timerRef.current);
+          setError(`This interview session was ${data.status} and is no longer active.`);
+          setLoading(false);
           return;
         }
 
         setSession(data);
-        setTotalQuestions(5); // default setup limit
+        setTotalQuestions(data.questionLimit || 5);
 
         // Find currently unanswered question
         const questionsList = data.questions || [];
@@ -138,23 +182,41 @@ const Interview = () => {
         if (unansweredIdx !== -1) {
           setCurrentQuestion(questionsList[unansweredIdx].questionText);
           setQuestionIndex(unansweredIdx);
-        } else {
+        } else if (questionsList.length > 0) {
           // If all answered in DB but status not updated, we handle as fallback
           setCurrentQuestion(questionsList[questionsList.length - 1].questionText);
           setQuestionIndex(questionsList.length - 1);
         }
 
         setError('');
+        setLoading(false);
+
+        if (enabled && socket && id) {
+          joinInterview(id);
+          startInterview(id);
+        }
       } catch (err) {
-        setError('Failed to load active interview session.');
+        if (!active) return;
+        setError(err.response?.data?.message || 'Failed to load active interview session.');
         console.error(err);
-      } finally {
         setLoading(false);
       }
     };
-if (enabled && socket && id) { joinInterview(id); startInterview(id); } // Join socket room after session is set
+
     loadSession();
-  }, [id, apiUrl, navigate]);
+
+    const handlePageShow = (event) => {
+      if (event.persisted) {
+        loadSession();
+      }
+    };
+    window.addEventListener('pageshow', handlePageShow);
+
+    return () => {
+      active = false;
+      window.removeEventListener('pageshow', handlePageShow);
+    };
+  }, [id, apiUrl, navigate, enabled, socket, joinInterview, startInterview]);
 
   // Handle Question Timer Countdowns
   useEffect(() => {
@@ -233,7 +295,7 @@ if (enabled && socket && id) { joinInterview(id); startInterview(id); } // Join 
           answerText: answer,
         });
         if (res.data.status === 'completed') {
-          navigate(`/history/${id}`);
+          navigate(`/history/${id}`, { replace: true });
           return;
         }
         if (res.data.nextQuestion) {
@@ -259,153 +321,152 @@ if (enabled && socket && id) { joinInterview(id); startInterview(id); } // Join 
 
   if (loading) {
     return (
-      <div className="min-h-[calc(100vh-4rem)] flex flex-col justify-center items-center dark:bg-darkBg bg-lightBg px-4">
-        <div className="relative w-16 h-16 mb-4">
-          <div className="absolute inset-0 border-4 border-indigo-500/20 rounded-full"></div>
-          <div className="absolute inset-0 border-4 border-t-indigo-500 rounded-full animate-spin"></div>
+      <div className="min-h-[calc(100vh-3.5rem)] flex flex-col justify-center items-center bg-[#F8FAFC] dark:bg-darkBg px-4">
+        <div className="relative w-10 h-10 mb-3">
+          <div className="absolute inset-0 border-[3px] border-orange-500/20 rounded-full"></div>
+          <div className="absolute inset-0 border-[3px] border-t-[#F97316] rounded-full animate-spin"></div>
         </div>
-        <p className="text-indigo-400 font-medium animate-pulse">Scaffolding Interview Environment...</p>
+        <p className="text-xs font-medium text-[#64748B] dark:text-slate-400">Preparing interview session...</p>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="max-w-2xl mx-auto px-4 py-16 text-center">
-        <div className="w-16 h-16 rounded-full bg-red-500/10 text-red-400 flex items-center justify-center mx-auto mb-6">
-          <AlertTriangle className="w-8 h-8" />
+      <div className="min-h-[calc(100vh-3.5rem)] bg-[#F8FAFC] dark:bg-darkBg flex items-center justify-center px-4 py-16">
+        <div className="max-w-md w-full hv-card p-8 text-center space-y-4">
+          <div className="w-11 h-11 rounded-full bg-red-50 dark:bg-red-500/10 text-[#DC2626] flex items-center justify-center mx-auto">
+            <AlertTriangle className="w-5 h-5" />
+          </div>
+          <h2 className="text-base font-semibold text-[#0F172A] dark:text-white">Session Unavailable</h2>
+          <p className="text-xs text-[#64748B] dark:text-slate-400 leading-relaxed">{error}</p>
+          <button
+            type="button"
+            onClick={() => navigate('/', { replace: true })}
+            className="hv-btn-primary px-5 py-2 text-xs sm:text-sm cursor-pointer"
+          >
+            Return to Dashboard
+          </button>
         </div>
-        <h2 className="text-2xl font-bold dark:text-white text-slate-900 mb-2">Access Denied</h2>
-        <p className="dark:text-slate-400 text-slate-600 mb-6">{error}</p>
-        <button
-          onClick={() => navigate('/')}
-          className="px-6 py-2.5 rounded-lg text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-500 transition-colors"
-        >
-          Return to Dashboard
-        </button>
       </div>
     );
   }
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] dark:bg-darkBg bg-lightBg py-8 px-4 transition-colors duration-300">
+    <div className="min-h-[calc(100vh-3.5rem)] bg-[#F8FAFC] dark:bg-darkBg py-8 px-4">
       <div className="max-w-4xl mx-auto space-y-6">
         
         {/* Header Dashboard Context */}
-        <div className="flex justify-between items-center bg-white dark:bg-darkCard border dark:border-darkBorder border-lightBorder px-6 py-4 rounded-2xl shadow-sm">
+        <div className="hv-card flex justify-between items-center px-5 py-4">
           <div>
-            <h2 className="text-lg font-bold dark:text-white text-slate-800">
-              {session?.technology} Interview
-            </h2>
-            <p className="text-xs dark:text-slate-400 text-slate-500 font-semibold uppercase tracking-wider mt-0.5">
-              Difficulty: <span className="text-indigo-400">{session?.difficulty}</span>
+            <h1 className="text-base sm:text-lg font-semibold text-[#0F172A] dark:text-white">
+              {session?.technology || session?.interviewType} Interview
+            </h1>
+            <p className="text-xs text-[#64748B] dark:text-slate-400 font-medium mt-0.5">
+              Difficulty: <span className="text-[#F97316] font-semibold">{session?.difficulty}</span>
             </p>
           </div>
 
-          <div className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border font-mono text-sm font-bold ${
+          <div className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border font-mono text-xs sm:text-sm font-semibold tabular-nums ${
             timeLeft < 30 
-              ? 'text-red-400 bg-red-500/10 border-red-500/25 animate-pulse'
-              : 'dark:text-slate-200 text-slate-700 dark:bg-slate-800 bg-slate-100 dark:border-slate-700 border-slate-200'
+              ? 'text-[#DC2626] bg-red-50 dark:bg-red-500/10 border-red-200 dark:border-red-500/25'
+              : 'text-[#0F172A] dark:text-slate-200 bg-[#F8FAFC] dark:bg-darkBg border-[#E2E8F0] dark:border-darkBorder'
           }`}>
-            <Timer className="w-4 h-4" />
+            <Timer className="w-4 h-4 text-[#F97316]" />
             {formatTime(timeLeft)}
           </div>
         </div>
 
         {/* Progress Bar */}
-        <div className="space-y-2">
-          <div className="flex justify-between text-xs font-semibold dark:text-slate-400 text-slate-500 uppercase tracking-wider">
+        <div className="space-y-1.5">
+          <div className="flex justify-between text-xs font-medium text-[#64748B] dark:text-slate-400">
             <span>Progress: {Math.round(progressPercentage)}%</span>
-            <span>Question {questionIndex + 1} of {totalQuestions}</span>
+            <span className="tabular-nums">Question {questionIndex + 1} of {totalQuestions}</span>
           </div>
-          <div className="w-full bg-slate-200 dark:bg-darkBorder h-2 rounded-full overflow-hidden">
+          <div className="w-full bg-slate-200 dark:bg-darkBorder h-1.5 rounded-full overflow-hidden">
             <div
-              className="bg-indigo-500 h-full rounded-full transition-all duration-500"
+              className="bg-[#F97316] h-full rounded-full transition-all duration-300"
               style={{ width: `${progressPercentage}%` }}
             ></div>
           </div>
         </div>
 
         {/* Question Panel */}
-        <div className="p-6 md:p-8 rounded-2xl border dark:border-darkBorder dark:bg-darkCard bg-white border-lightBorder relative overflow-hidden glow-indigo min-h-[14rem] flex flex-col justify-between">
-          <div className="relative z-10 space-y-4">
+        <div className="hv-card p-6 sm:p-7 min-h-[12rem] flex flex-col justify-between">
+          <div className="space-y-3">
             <div className="flex items-center gap-2">
-              <span className="w-6 h-6 rounded-md bg-indigo-500/10 border border-indigo-500/25 text-indigo-400 text-xs font-bold flex items-center justify-center">
+              <span className="w-6 h-6 rounded-md bg-orange-50 dark:bg-orange-500/10 border border-orange-200/80 dark:border-orange-500/25 text-[#F97316] text-xs font-semibold flex items-center justify-center">
                 Q
               </span>
-              <span className="text-xs font-semibold uppercase tracking-wider dark:text-slate-400 text-slate-500">
-                Technical Query
+              <span className="text-xs font-semibold uppercase tracking-wider text-[#64748B] dark:text-slate-400">
+                Interview Prompt
               </span>
             </div>
             
             {submitting ? (
-              <div className="space-y-3 animate-pulse py-4">
-                <div className="h-4 bg-slate-300 dark:bg-slate-800 rounded w-full"></div>
-                <div className="h-4 bg-slate-300 dark:bg-slate-800 rounded w-5/6"></div>
+              <div className="space-y-3 animate-pulse py-3">
+                <div className="h-4 bg-slate-200 dark:bg-slate-800 rounded w-full"></div>
+                <div className="h-4 bg-slate-200 dark:bg-slate-800 rounded w-5/6"></div>
               </div>
             ) : (
-              <p className="text-lg md:text-xl font-medium dark:text-slate-100 text-slate-800 leading-relaxed font-sans">
+              <p className="text-base sm:text-lg font-medium text-[#0F172A] dark:text-slate-100 leading-relaxed">
                 {currentQuestion}
               </p>
             )}
-          </div>
-          
-          <div className="absolute right-4 bottom-4 opacity-5 dark:text-white text-slate-900 pointer-events-none">
-            <Sparkles className="w-32 h-32" />
           </div>
         </div>
 
         {/* Input Panel */}
         <form onSubmit={handleManualSubmit} className="space-y-4">
-          <div className="relative rounded-2xl border dark:border-darkBorder dark:bg-darkCard bg-white border-lightBorder focus-within:border-indigo-500 transition-all overflow-hidden">
+          <div className="hv-card focus-within:border-[#F97316] transition-colors overflow-hidden">
             
             {submitting ? (
               <div className="h-48 flex flex-col justify-center items-center gap-3">
-                <div className="relative w-10 h-10">
-                  <div className="absolute inset-0 border-2 border-indigo-500/20 rounded-full"></div>
-                  <div className="absolute inset-0 border-2 border-t-indigo-500 rounded-full animate-spin"></div>
+                <div className="relative w-8 h-8">
+                  <div className="absolute inset-0 border-2 border-orange-500/20 rounded-full"></div>
+                  <div className="absolute inset-0 border-2 border-t-[#F97316] rounded-full animate-spin"></div>
                 </div>
-                <p className="text-sm text-indigo-400 font-semibold animate-pulse">Evaluating answer with AI...</p>
+                <p className="text-xs text-[#F97316] font-semibold">Evaluating answer...</p>
               </div>
             ) : (
               <>
                 <textarea
                   value={answerText}
                   onChange={(e) => setAnswerText(e.target.value)}
-                  placeholder="Type your structured explanation here... Be specific and feel free to outline code examples or architecture diagrams."
+                  placeholder="Type your structured explanation here... Be specific and outline relevant trade-offs or implementation details."
                   rows={8}
-                  className="w-full p-6 outline-none bg-transparent dark:text-white text-slate-800 text-sm md:text-base resize-none placeholder-slate-400 dark:placeholder-slate-500 leading-relaxed"
+                  className="w-full p-5 outline-none bg-transparent text-[#0F172A] dark:text-white text-sm resize-none placeholder-[#64748B] dark:placeholder-slate-500 leading-relaxed"
                 />
 
                 {/* Speech indicator bar */}
                 {isListening && (
-                  <div className="px-6 py-2 bg-indigo-500/10 flex items-center gap-2 border-t border-b dark:border-darkBorder border-slate-100 animate-pulse text-indigo-400 text-xs font-semibold">
-                    <span className="w-2 h-2 bg-indigo-500 rounded-full animate-ping"></span>
-                    Microphone is active. Speak clearly to dictate your response...
+                  <div className="px-5 py-2 bg-orange-50 dark:bg-orange-500/10 flex items-center gap-2 border-t border-b border-orange-200/70 dark:border-darkBorder text-[#F97316] text-xs font-medium">
+                    <span className="w-2 h-2 bg-[#F97316] rounded-full animate-pulse"></span>
+                    Microphone active. Speak clearly to dictate your response...
                   </div>
                 )}
 
                 {/* Toolbar */}
-                <div className="px-6 py-4 bg-slate-50 dark:bg-darkBg/50 border-t dark:border-darkBorder border-slate-100 flex items-center justify-between">
+                <div className="px-5 py-3.5 bg-[#F8FAFC] dark:bg-darkBg/60 border-t border-[#E2E8F0] dark:border-darkBorder flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={toggleListening}
-                      className={`p-2.5 rounded-xl border transition-all flex items-center gap-2 text-xs font-semibold ${
+                      className={`px-3.5 py-2 rounded-lg border transition-colors flex items-center gap-2 text-xs font-semibold cursor-pointer ${
                         isListening
-                          ? 'bg-red-500 text-white border-red-500 glow-indigo'
-                          : 'dark:border-darkBorder dark:bg-darkCard bg-white border-slate-200 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                          ? 'bg-[#DC2626] text-white border-[#DC2626]'
+                          : 'border-[#E2E8F0] dark:border-darkBorder bg-white dark:bg-darkCard text-[#0F172A] dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
                       }`}
                       title={isListening ? 'Stop Recording' : 'Start Speech to Text'}
                     >
                       {isListening ? (
                         <>
-                          <MicOff className="w-4 h-4" />
+                          <MicOff className="w-3.5 h-3.5" />
                           Stop Dictation
                         </>
                       ) : (
                         <>
-                          <Mic className="w-4 h-4" />
+                          <Mic className="w-3.5 h-3.5 text-[#F97316]" />
                           Dictate Response
                         </>
                       )}
@@ -415,7 +476,7 @@ if (enabled && socket && id) { joinInterview(id); startInterview(id); } // Join 
                   <button
                     type="submit"
                     disabled={!answerText.trim() || submitting}
-                    className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-500 shadow-md shadow-indigo-600/20 hover:shadow-indigo-600/35 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="hv-btn-primary px-4 py-2 text-xs sm:text-sm cursor-pointer"
                   >
                     Submit Answer
                     <Send className="w-3.5 h-3.5" />

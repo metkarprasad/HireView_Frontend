@@ -315,17 +315,36 @@ export class UploadQueue {
   }
 
   /**
-   * Wait until all pending and active chunk uploads complete cleanly.
+   * Wait until all pending and active chunk uploads complete cleanly, bounded by timeoutMs.
+   * @param {Object} [options]
+   * @param {number} [options.timeoutMs=3000]
    * @returns {Promise<Object>}
    */
-  async flushAndStop() {
+  async flushAndStop({ timeoutMs = 3000 } = {}) {
     console.log('[UPLOAD QUEUE] Flushing remaining chunk uploads...');
     if (this.queue.length === 0 && this.activeUploads.size === 0 && this.retryTimers.size === 0) {
       return this.getStats();
     }
 
     return new Promise((resolve) => {
-      this.flushResolvers.push(resolve);
+      let settled = false;
+      const finish = (stats) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(stats);
+      };
+
+      const timer = setTimeout(() => {
+        console.warn('[UPLOAD QUEUE] Flush timed out; stopping pending upload retries.');
+        this.retryTimers.forEach((timerId) => clearTimeout(timerId));
+        this.retryTimers.clear();
+        this.queue = [];
+        this.flushResolvers = this.flushResolvers.filter((fn) => fn !== finish);
+        finish(this.getStats());
+      }, timeoutMs);
+
+      this.flushResolvers.push(finish);
       this.processQueue();
     });
   }

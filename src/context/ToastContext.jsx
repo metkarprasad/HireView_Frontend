@@ -30,24 +30,24 @@ export const ToastProvider = ({ children }) => {
     switch (type) {
       case 'success':
         return {
-          bg: 'bg-emerald-500/10 dark:bg-emerald-500/10 border-emerald-500/30 dark:border-emerald-500/20 text-emerald-600 dark:text-emerald-400',
-          icon: <CheckCircle className="w-5 h-5 text-emerald-500" />,
+          bg: 'bg-white dark:bg-darkCard border-green-200 dark:border-green-500/30 text-[#0F172A] dark:text-slate-100',
+          icon: <CheckCircle className="w-4 h-4 text-[#16A34A]" />,
         };
       case 'error':
         return {
-          bg: 'bg-red-500/10 dark:bg-red-500/10 border-red-500/30 dark:border-red-500/20 text-red-600 dark:text-red-400',
-          icon: <AlertCircle className="w-5 h-5 text-red-500" />,
+          bg: 'bg-white dark:bg-darkCard border-red-200 dark:border-red-500/30 text-[#0F172A] dark:text-slate-100',
+          icon: <AlertCircle className="w-4 h-4 text-[#DC2626]" />,
         };
       case 'warning':
         return {
-          bg: 'bg-amber-500/10 dark:bg-amber-500/10 border-amber-500/30 dark:border-amber-500/20 text-amber-600 dark:text-amber-400',
-          icon: <AlertCircle className="w-5 h-5 text-amber-500" />,
+          bg: 'bg-white dark:bg-darkCard border-amber-200 dark:border-amber-500/30 text-[#0F172A] dark:text-slate-100',
+          icon: <AlertCircle className="w-4 h-4 text-[#D97706]" />,
         };
       case 'info':
       default:
         return {
-          bg: 'bg-indigo-500/10 dark:bg-indigo-500/10 border-indigo-500/30 dark:border-indigo-500/20 text-indigo-600 dark:text-indigo-400',
-          icon: <Info className="w-5 h-5 text-indigo-500" />,
+          bg: 'bg-white dark:bg-darkCard border-blue-200 dark:border-blue-500/30 text-[#0F172A] dark:text-slate-100',
+          icon: <Info className="w-4 h-4 text-[#2563EB]" />,
         };
     }
   };
@@ -56,26 +56,26 @@ export const ToastProvider = ({ children }) => {
     <ToastContext.Provider value={{ success, error, info, warning }}>
       {children}
       {/* Toast Notification Container */}
-      <div className="fixed top-20 right-5 z-[9999] flex flex-col gap-3 w-full max-w-sm pointer-events-none">
+      <div className="fixed top-16 right-4 z-[9999] flex flex-col gap-2.5 w-full max-w-sm pointer-events-none">
         {toasts.map((toast) => {
           const styles = getToastStyles(toast.type);
           return (
             <div
               key={toast.id}
-              className={`flex items-start gap-3 p-4 rounded-xl border backdrop-blur-md shadow-lg pointer-events-auto transition-all duration-300 animate-slide-in ${styles.bg}`}
+              className={`flex items-start gap-3 p-3.5 rounded-lg border shadow-md pointer-events-auto transition-all duration-200 ${styles.bg}`}
               style={{
-                animation: 'slideIn 0.25s ease-out forwards',
+                animation: 'slideIn 0.2s ease-out forwards',
               }}
             >
-              <div className="shrink-0">{styles.icon}</div>
-              <div className="flex-grow text-xs font-semibold leading-relaxed">
+              <div className="shrink-0 mt-0.5">{styles.icon}</div>
+              <div className="flex-grow text-xs font-medium leading-relaxed text-[#0F172A] dark:text-slate-200">
                 {toast.message}
               </div>
               <button
                 onClick={() => removeToast(toast.id)}
-                className="shrink-0 hover:opacity-70 transition-opacity"
+                className="shrink-0 text-[#64748B] hover:text-[#0F172A] dark:hover:text-white transition-colors cursor-pointer"
               >
-                <X className="w-4 h-4" />
+                <X className="w-3.5 h-3.5" />
               </button>
             </div>
           );

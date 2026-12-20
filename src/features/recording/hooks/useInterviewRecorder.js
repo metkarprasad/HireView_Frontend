@@ -318,7 +318,9 @@ export function useInterviewRecorder({
    */
   const stopRecording = useCallback(async () => {
     if (status !== RECORDER_STATE.RECORDING && !mediaRecorderRef.current) {
-      console.warn('[RECORDER] stopRecording called while not in RECORDING state. No-op.');
+      clearDurationTimer();
+      releaseMediaStream();
+      isOperatingRef.current = false;
       return {
         recordingId,
         totalChunks: pendingChunksRef.current.length,
@@ -337,31 +339,44 @@ export function useInterviewRecorder({
 
     const recorder = mediaRecorderRef.current;
 
-    // Await onstop and final dataavailable event
+    // Await onstop and final dataavailable event with safety timeout
     if (recorder && recorder.state !== 'inactive') {
       await new Promise((resolve) => {
-        stopPromiseResolverRef.current = resolve;
+        let settled = false;
+        const done = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(stopTimeout);
+          stopPromiseResolverRef.current = null;
+          resolve();
+        };
+        const stopTimeout = setTimeout(() => {
+          console.warn('[RECORDER] Timed out waiting for MediaRecorder onstop.');
+          done();
+        }, 2000);
+
+        stopPromiseResolverRef.current = done;
         try {
           // Request final data chunk and stop
           recorder.requestData();
           recorder.stop();
         } catch (e) {
           console.warn('[RECORDER] Error while stopping recorder:', e);
-          resolve();
+          done();
         }
       });
     }
 
-    // Release camera and microphone hardware tracks
+    // Release camera and microphone hardware tracks immediately
     releaseMediaStream();
     mediaRecorderRef.current = null;
     isOperatingRef.current = false;
 
-    // Phase 3: Flush remaining upload queue chunks
+    // Phase 3: Flush remaining upload queue chunks (bounded so interview ending never hangs)
     let finalUploadStats = uploadStats;
     if (uploadQueueRef.current) {
       console.log('[RECORDER] Awaiting upload queue to finalize all pending chunks...');
-      finalUploadStats = await uploadQueueRef.current.flushAndStop();
+      finalUploadStats = await uploadQueueRef.current.flushAndStop({ timeoutMs: 3000 });
     }
 
     console.log(`[RECORDER FINISHED] Finalized recording ${recordingId}. Captured ${pendingChunksRef.current.length} total chunks (${finalUploadStats.totalUploaded} uploaded).`);

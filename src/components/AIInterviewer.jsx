@@ -21,7 +21,7 @@ const AIInterviewer = ({ question = '', avatarState = 'idle', interviewerConfig 
 
   return (
     <div className="ai-interviewer w-full h-full flex flex-col items-center justify-center bg-slate-900 rounded-2xl p-6 shadow-inner border dark:border-slate-700 border-slate-300 relative">
-      <div className="absolute top-4 left-4 bg-indigo-500/20 text-indigo-400 text-xs font-bold px-3 py-1.5 rounded-full border border-indigo-500/30">
+      <div className="absolute top-4 left-4 bg-[#F97316]/15 text-[#F97316] text-xs font-semibold px-3 py-1.5 rounded-full border border-[#F97316]/30">
         AI Interviewer
       </div>
       
